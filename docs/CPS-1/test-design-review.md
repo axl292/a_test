@@ -2,7 +2,7 @@
 type: Review
 title: "Test Design Review — CPS-1 Phase 1 (Consumers and Tradelines)"
 description: "Pre-code test design review verifying that task-plan.yaml planned tests cover all 32 Gherkin scenarios in test-cases.feature."
-generated: { by: test-reviewer, at: 2026-11-30T20:05:00Z }
+generated: { by: test-reviewer, at: 2026-11-30T20:30:00Z }
 status: draft
 sources:
   - { title: "Test Cases (Gherkin)", path: "test-cases.feature" }
@@ -65,3 +65,29 @@ sources:
 3. **Exercise the repository interface seam directly**: In `ConsumerServiceTest` and `TradelineServiceTest` (or a dedicated seam test), verify service behavior against an alternate/fake `ConsumerRepository` and `TradelineRepository` implementation (beyond `InMemory*Repository`) to directly prove `NFR-002`.
 4. **Assert zero value echo and `status` absence in `@WebMvcTest`**: Verify `ConsumerControllerWebMvcTest` and `TradelineControllerWebMvcTest` assert that rejected values (blank/over-length names, malformed JSON `"{invalid-json"`, negative balance, full `accountNumberLast4`) are never echoed in the `ProblemDetail` body (`NFR-005`), and that tradeline responses do not contain a `status` field (`CR-007`).
 5. **Deterministic UTC `openedDate` validation across layers**: `TASK-009` plans `@PastOrPresent` on `CreateTradelineRequest.openedDate` while `TASK-010` checks `openedDate` against injected `Clock` in `TradelineService`. Ensure `@WebMvcTest` does not fail non-deterministically around UTC midnight if `@PastOrPresent` uses the system default clock rather than the injected UTC `Clock`.
+
+---
+
+## Scoped fix run (Attempt 2)
+
+**Mode**: Pre-code Gate (`test_design_review` — Scoped Fix Re-run)  
+**Verdict**: `APPROVED`  
+**Scope**: Code-review findings 1, 2, 3, and 9 (existing 57-test suite already passed review).  
+**Summary**: Planned tests for all four scoped code-review findings are adequate, deterministic, and directly cover the affected Gherkin scenarios (`#3`, `#13`, `#14`, `#15`, `#20`, `#21`, `#23`, `#28`, `#29`, `#32`) and RFC 9457 / `Clock`-determinism requirements. No blocking gaps identified.
+
+### Scoped Finding Coverage
+
+| Finding | Scope & Planned Fix | Planned Tests | Covered Scenarios / Reqs | Status |
+|---|---|---|---|---|
+| **1 (MAJOR)** | `GlobalExceptionHandler` extends `ResponseEntityExceptionHandler` (or handles Spring MVC client errors explicitly) to return RFC 9457 `ProblemDetail` with proper 4xx statuses and 500 only for unexpected errors. | 405 unsupported method, 415 unsupported media type, unknown path 404, plus unchanged existing behaviours (400 validation/malformed JSON, 404 domain/UUID, 500 unexpected). | `NFR-001`, `NFR-005`, Scenarios `#3`, `#28`, `#29` | Adequate |
+| **2** | Single source of truth in `TradelineService` (using injected `Clock`) for `CREDIT_CARD` `creditLimit` and `openedDate` rules; checks run before consumer-existence lookup (400 before 404). | Service tests for both rules including boundary (`openedDate` today allowed, tomorrow rejected) and unchanged controller 400 contract. | `FR-010`, `FR-012`, `CR-003`, `NFR-008`, Scenarios `#20`, `#21`, `#23`, `#32` | Adequate |
+| **3** | Validate consumer future `dateOfBirth` via injected `Clock` in `ConsumerService` (field `dateOfBirth`, 400, message `"must be a past date"`) instead of system-clock `@Past`. | Service tests (future date rejected, today rejected as not past, past date accepted) and controller 400 test. | `FR-009`, `FR-012`, `NFR-008`, Scenarios `#15`, `#32` | Adequate |
+| **9** | Replace/augment mocked wrong-consumer-vs-unknown-tradeline 404 test with a real-service + in-memory-repository test comparing both 404 bodies. | Test using real `TradelineService` + `InMemoryConsumerRepository` + `InMemoryTradelineRepository` asserting both 404 `ProblemDetail` bodies are identical. | `P1-FR-06`, `FR-006`, `FR-013`, `EC-005`, `EC-007`, Scenarios `#13`, `#14` | Adequate |
+
+### Scoped Recommendations (Non-Blocking)
+
+1. **Finding 1**: Assert `Content-Type: application/problem+json`, `type: about:blank`, and matching `status` on the new 405, 415, and unknown-path 404 responses, and verify missing request body still yields 400 without echoing raw input.
+2. **Finding 2**: Include a service test explicitly verifying 400-before-404 precedence (invalid `creditLimit` or future `openedDate` with an unknown `consumerId` returns `DomainValidationException` 400 rather than `ConsumerNotFoundException` 404), and update any DTO-only validation tests if `@AssertTrue`/`@PastOrPresent` annotations are removed from `CreateTradelineRequest`.
+3. **Finding 3**: In `ConsumerControllerWebMvcTests`, assert `errors[0].field == "dateOfBirth"`, `errors[0].message == "must be a past date"`, and zero echo of the submitted `dateOfBirth`.
+4. **Finding 9**: Assert both 404 responses share identical `status`, `type`, `title`, and `detail` (full JSON equality) and do not reveal tradeline existence under another consumer.
+

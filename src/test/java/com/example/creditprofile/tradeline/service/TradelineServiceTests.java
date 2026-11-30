@@ -128,7 +128,65 @@ class TradelineServiceTests {
         );
         assertThatThrownBy(() -> service.createTradeline(consumerAId, futureRequest))
             .isInstanceOf(DomainValidationException.class)
+            .satisfies(ex -> {
+                DomainValidationException dve = (DomainValidationException) ex;
+                assertThat(dve.getField()).isEqualTo("openedDate");
+                assertThat(dve.getMessage()).isEqualTo("must not be in the future");
+            });
+    }
+
+    @Test
+    @DisplayName("FR-010 CR-003 EC-009: CREDIT_CARD without creditLimit throws DomainValidationException on creditLimit")
+    void FR_010_CR_003_creditCardWithoutCreditLimitThrowsDomainValidation() {
+        seedConsumers();
+        CreateTradelineRequest missingLimit = new CreateTradelineRequest(
+            "Example Bank",
+            AccountType.CREDIT_CARD,
+            "4821",
+            new BigDecimal("500.00"),
+            null,
+            LocalDate.of(2020, 3, 15)
+        );
+
+        assertThatThrownBy(() -> service.createTradeline(consumerAId, missingLimit))
+            .isInstanceOf(DomainValidationException.class)
+            .satisfies(ex -> {
+                DomainValidationException dve = (DomainValidationException) ex;
+                assertThat(dve.getField()).isEqualTo("creditLimit");
+                assertThat(dve.getMessage()).isEqualTo("must not be null for CREDIT_CARD");
+            });
+    }
+
+    @Test
+    @DisplayName("FR-010 FR-012: Domain validation runs before consumer lookup (400 before 404 precedence)")
+    void FR_010_FR_012_domainValidationRunsBeforeConsumerLookup() {
+        UUID unknownConsumer = UUID.fromString("00000000-0000-0000-0000-000000000999");
+
+        CreateTradelineRequest missingLimit = new CreateTradelineRequest(
+            "Example Bank",
+            AccountType.CREDIT_CARD,
+            "4821",
+            new BigDecimal("500.00"),
+            null,
+            LocalDate.of(2020, 3, 15)
+        );
+        assertThatThrownBy(() -> service.createTradeline(unknownConsumer, missingLimit))
+            .isInstanceOf(DomainValidationException.class)
+            .satisfies(ex -> assertThat(((DomainValidationException) ex).getField()).isEqualTo("creditLimit"));
+
+        CreateTradelineRequest futureOpenedDate = new CreateTradelineRequest(
+            "Example Bank",
+            AccountType.AUTO_LOAN,
+            "4821",
+            new BigDecimal("500.00"),
+            null,
+            LocalDate.of(2026, 12, 1)
+        );
+        assertThatThrownBy(() -> service.createTradeline(unknownConsumer, futureOpenedDate))
+            .isInstanceOf(DomainValidationException.class)
             .satisfies(ex -> assertThat(((DomainValidationException) ex).getField()).isEqualTo("openedDate"));
+
+        assertThat(tradelineRepository.findByConsumerId(unknownConsumer)).isEmpty();
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.example.creditprofile.common.web;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -165,5 +166,50 @@ class GlobalExceptionHandlerTests {
             .andExpect(jsonPath("$.title").value("Internal Server Error"))
             .andExpect(jsonPath("$.status").value(500))
             .andExpect(content().string(not(containsString("internal secret detail"))));
+    }
+
+    @Test
+    @DisplayName("NFR-001 NFR-005: Unsupported HTTP method returns 405 problem+json with about:blank")
+    void NFR_001_NFR_005_unsupportedMethodReturns405ProblemDetail() throws Exception {
+        mockMvc.perform(delete("/test-probe/validation"))
+            .andExpect(status().isMethodNotAllowed())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.type").value("about:blank"))
+            .andExpect(jsonPath("$.status").value(405));
+    }
+
+    @Test
+    @DisplayName("NFR-001 NFR-005: Unsupported media type returns 415 problem+json without echoing raw body")
+    void NFR_001_NFR_005_unsupportedMediaTypeReturns415ProblemDetailWithoutEcho() throws Exception {
+        mockMvc.perform(post("/test-probe/validation")
+                .contentType(MediaType.TEXT_PLAIN)
+                .content("raw-text-payload"))
+            .andExpect(status().isUnsupportedMediaType())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.type").value("about:blank"))
+            .andExpect(jsonPath("$.status").value(415))
+            .andExpect(content().string(not(containsString("raw-text-payload"))));
+    }
+
+    @Test
+    @DisplayName("NFR-001 NFR-005: Unknown path returns 404 problem+json without echoing path")
+    void NFR_001_NFR_005_unknownPathReturns404ProblemDetailWithoutEcho() throws Exception {
+        mockMvc.perform(get("/api/v1/unknown-secret-path"))
+            .andExpect(status().isNotFound())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.type").value("about:blank"))
+            .andExpect(jsonPath("$.status").value(404))
+            .andExpect(content().string(not(containsString("unknown-secret-path"))));
+    }
+
+    @Test
+    @DisplayName("NFR-001 NFR-005: Missing request body returns 400 problem+json with about:blank")
+    void NFR_001_NFR_005_missingRequestBodyReturns400ProblemDetail() throws Exception {
+        mockMvc.perform(post("/test-probe/validation")
+                .contentType(MediaType.APPLICATION_JSON))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.type").value("about:blank"))
+            .andExpect(jsonPath("$.status").value(400));
     }
 }

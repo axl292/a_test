@@ -80,6 +80,28 @@ class ConsumerServiceTests {
     }
 
     @Test
+    @DisplayName("FR-009 FR-012 NFR-008: Consumer dateOfBirth in the future or equal to today throws DomainValidationException with 'must be a past date'")
+    void FR_009_FR_012_NFR_008_futureOrTodayDateOfBirthThrowsMustBePastDate() {
+        CreateConsumerRequest futureDob = new CreateConsumerRequest("Future", "Person", LocalDate.of(2026, 12, 1));
+        assertThatThrownBy(() -> service.createConsumer(futureDob))
+            .isInstanceOf(DomainValidationException.class)
+            .satisfies(ex -> {
+                DomainValidationException dve = (DomainValidationException) ex;
+                assertThat(dve.getField()).isEqualTo("dateOfBirth");
+                assertThat(dve.getMessage()).isEqualTo("must be a past date");
+            });
+
+        CreateConsumerRequest todayDob = new CreateConsumerRequest("Today", "Person", LocalDate.of(2026, 11, 30));
+        assertThatThrownBy(() -> service.createConsumer(todayDob))
+            .isInstanceOf(DomainValidationException.class)
+            .satisfies(ex -> {
+                DomainValidationException dve = (DomainValidationException) ex;
+                assertThat(dve.getField()).isEqualTo("dateOfBirth");
+                assertThat(dve.getMessage()).isEqualTo("must be a past date");
+            });
+    }
+
+    @Test
     @DisplayName("FR-009 NFR-008 AS-05: Consumer on exact 18th birthday in UTC is accepted")
     void FR_009_AS_05_exact18thBirthdayInUtcAccepted() {
         Clock midnightUtcClock = Clock.fixed(Instant.parse("2026-11-30T00:05:00Z"), ZoneOffset.UTC);

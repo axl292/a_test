@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.creditprofile.common.exception.ConsumerNotFoundException;
+import com.example.creditprofile.common.exception.DomainValidationException;
 import com.example.creditprofile.common.exception.TradelineNotFoundException;
 import com.example.creditprofile.common.web.GlobalExceptionHandler;
 import com.example.creditprofile.tradeline.domain.AccountType;
@@ -213,9 +214,11 @@ class TradelineControllerWebMvcTests {
     }
 
     @Test
-    @DisplayName("FR-010 CR-003 EC-009 TP-AS-02: CREDIT_CARD without positive creditLimit returns 400 with field creditLimit")
-    void CR_003_creditCardMissingOrZeroCreditLimitReturns400OnCreditLimit() throws Exception {
+    @DisplayName("FR-010 CR-003 EC-009 TP-AS-02: CREDIT_CARD without creditLimit returns 400 with field creditLimit from service")
+    void CR_003_creditCardMissingCreditLimitReturns400OnCreditLimit() throws Exception {
         UUID consumerId = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        given(tradelineService.createTradeline(eq(consumerId), any(CreateTradelineRequest.class)))
+            .willThrow(new DomainValidationException("creditLimit", "must not be null for CREDIT_CARD"));
 
         mockMvc.perform(post("/api/v1/consumers/{consumerId}/tradelines", consumerId)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -232,6 +235,12 @@ class TradelineControllerWebMvcTests {
             .andExpect(status().isBadRequest())
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.errors[*].field", hasItem("creditLimit")));
+    }
+
+    @Test
+    @DisplayName("FR-010 CR-003 EC-009: CREDIT_CARD with zero creditLimit returns 400 with field creditLimit")
+    void CR_003_creditCardZeroCreditLimitReturns400OnCreditLimit() throws Exception {
+        UUID consumerId = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
         mockMvc.perform(post("/api/v1/consumers/{consumerId}/tradelines", consumerId)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -250,6 +259,30 @@ class TradelineControllerWebMvcTests {
             .andExpect(jsonPath("$.errors[*].field", hasItem("creditLimit")));
 
         verifyNoInteractions(tradelineService);
+    }
+
+    @Test
+    @DisplayName("FR-010 EC-011 NFR-005: Future openedDate returns 400 with field openedDate without value echo")
+    void FR_010_EC_011_futureOpenedDateReturns400WithoutEcho() throws Exception {
+        UUID consumerId = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        given(tradelineService.createTradeline(eq(consumerId), any(CreateTradelineRequest.class)))
+            .willThrow(new DomainValidationException("openedDate", "must not be in the future"));
+
+        mockMvc.perform(post("/api/v1/consumers/{consumerId}/tradelines", consumerId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "creditorName": "Example Bank",
+                      "accountType": "AUTO_LOAN",
+                      "accountNumberLast4": "4821",
+                      "balance": 500.00,
+                      "openedDate": "2027-01-01"
+                    }
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.errors[*].field", hasItem("openedDate")))
+            .andExpect(content().string(not(containsString("2027-01-01"))));
     }
 
     @Test

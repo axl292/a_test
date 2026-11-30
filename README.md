@@ -66,7 +66,8 @@ Errors use RFC 9457 `application/problem+json` with `type` `about:blank`. Valida
 ```
 
 - `400`: validation failure, or a malformed JSON body (`detail` is `Malformed request body`, no `errors`).
-- `404`: unknown consumer or tradeline, a tradeline owned by another consumer, or a malformed UUID in the path.
+- `404`: unknown consumer or tradeline, a tradeline owned by another consumer, a malformed UUID in the path, or an unknown path.
+- Other Spring MVC client errors (such as `405` Method Not Allowed and `415` Unsupported Media Type) return their respective status as RFC 9457 `ProblemDetail` with `type` `about:blank`.
 - `500`: unexpected error, with a generic `detail`.
 
 An OpenAPI document is not provided yet; it is planned for Phase 8.

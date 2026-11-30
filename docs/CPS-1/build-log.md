@@ -42,3 +42,14 @@ sources:
 - **The service checks `creditLimit` for `CREDIT_CARD` again**, even though the DTO already validates it. The contract asks the service to validate this rule. It fails with `DomainValidationException("creditLimit", …)`.
 - **The 500 handler logs only the exception class name.** It does not log the message, so PII and internal details cannot leak into logs.
 - **ASSUMED items:** no new assumptions. The implementation follows the accepted items AS-01..AS-10 and TP-AS-01..03.
+
+## Scoped Fix Run (Attempt 2)
+
+- **Workflow / step:** `task-build` / `implement`, attempt 2 (scoped fix for review findings 1, 2, 3, 9)
+- **Command:** `scripts/okf-guardrail-check.sh` and `mvn -B verify`. Both result in **BUILD SUCCESS**.
+- **Tests:** 67 run, 67 passed, 0 failures, 0 errors, 0 skipped (up from 57; 5 Red-phase failures resolved).
+- **Changes applied (`src/main/java/com/example/creditprofile/...`):**
+  - `common/web/GlobalExceptionHandler.java` (Finding 1): Extended `ResponseEntityExceptionHandler` so Spring MVC client errors (405, 415, missing/invalid body 400, unknown path 404) return RFC 9457 `ProblemDetail` with `type: about:blank` and without echoing submitted values or unknown paths; kept 500 only for unexpected errors (logging exception class name only); removed dead `FIELD_ALIASES`.
+  - `tradeline/web/CreateTradelineRequest.java` & `tradeline/service/TradelineService.java` (Finding 2): Removed `@AssertTrue` and `@PastOrPresent` from `CreateTradelineRequest` so `TradelineService` is the single source of truth using the injected `Clock`, and moved `creditLimit` and `openedDate` domain checks before `requireConsumerExists` (400-before-404 precedence).
+  - `consumer/web/CreateConsumerRequest.java` & `consumer/service/ConsumerService.java` (Finding 3): Removed `@Past` from `CreateConsumerRequest.dateOfBirth` (kept `@NotNull`) and added Clock-based `!isBefore(today)` check in `ConsumerService` with field `dateOfBirth` and message `"must be a past date"` before the under-18 check.
+  - Finding 9 was test-only; no production code change required.

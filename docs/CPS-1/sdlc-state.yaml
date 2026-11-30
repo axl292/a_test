@@ -1,9 +1,9 @@
 story_id: "CPS-1"
 active_workflow: "task-build"
-current_step: "docs"
+current_step: "pr_gate"
 status: "paused_for_review"
 blocked_reason: null
-total_tokens_used: 373912
+total_tokens_used: 428412
 artifacts:
   rtm: "docs/CPS-1/rtm.md"
   architecture: "docs/CPS-1/architecture.md"
@@ -20,10 +20,10 @@ inputs:
   ticket_id: "CPS-1"
   model_choice: "keep"
 telemetry:
-  run_id: "db21dabc-8301-43ca-8f0b-0b2147d7dbf8"
+  run_id: "51199124-e4e5-4fbd-a1f5-a570eae844e6"
   telemetry_active: true
   workflow_name: "GW-task-build"
-  started_at: "2026-11-30T20:03:30Z"
+  started_at: "2026-11-30T20:29:30Z"
 workflows_state:
   story-design:
     requirements:
@@ -90,7 +90,7 @@ workflows_state:
   task-build:
     test_design_review:
       status: "success"
-      attempt: 1
+      attempt: 2
       outputs:
         verdict: "APPROVED"
         gaps: []
@@ -98,47 +98,51 @@ workflows_state:
         test_design_review: "docs/CPS-1/test-design-review.md"
     write_tests:
       status: "success"
-      attempt: 1
+      attempt: 2
       outputs:
         status: "COMPLETE"
         tests_written:
           - "src/test/java/com/example/creditprofile/common/web/GlobalExceptionHandlerTests.java"
-          - "src/test/java/com/example/creditprofile/consumer/repository/InMemoryConsumerRepositoryTests.java"
+          - "src/test/java/com/example/creditprofile/tradeline/service/TradelineServiceTests.java"
+          - "src/test/java/com/example/creditprofile/tradeline/web/CreateTradelineRequestValidationTests.java"
+          - "src/test/java/com/example/creditprofile/tradeline/web/TradelineControllerWebMvcTests.java"
           - "src/test/java/com/example/creditprofile/consumer/service/ConsumerServiceTests.java"
           - "src/test/java/com/example/creditprofile/consumer/web/ConsumerControllerWebMvcTests.java"
-          - "src/test/java/com/example/creditprofile/tradeline/repository/InMemoryTradelineRepositoryTests.java"
-          - "src/test/java/com/example/creditprofile/tradeline/web/CreateTradelineRequestValidationTests.java"
-          - "src/test/java/com/example/creditprofile/tradeline/service/TradelineServiceTests.java"
-          - "src/test/java/com/example/creditprofile/tradeline/web/TradelineControllerWebMvcTests.java"
+          - "src/test/java/com/example/creditprofile/tradeline/web/TradelineOwnershipIntegrationTests.java"
       artifacts:
         test_run_red: "docs/CPS-1/test-run-red.md"
     implement:
       status: "success"
-      attempt: 1
+      attempt: 2
       outputs:
         status: "COMPLETE"
         tests_passing: true
         command: "mvn -B verify"
-        result: "57 run, 0 failures, 0 errors; okf-guardrail-check passed"
+        result: "67 run, 0 failures, 0 errors, 0 skipped; okf-guardrail-check passed"
         files_changed:
           - "src/main/java/com/example/creditprofile/common/web/GlobalExceptionHandler.java"
-          - "src/main/java/com/example/creditprofile/consumer/repository/InMemoryConsumerRepository.java"
           - "src/main/java/com/example/creditprofile/consumer/service/ConsumerService.java"
-          - "src/main/java/com/example/creditprofile/consumer/web/ConsumerController.java"
           - "src/main/java/com/example/creditprofile/consumer/web/CreateConsumerRequest.java"
-          - "src/main/java/com/example/creditprofile/tradeline/repository/InMemoryTradelineRepository.java"
           - "src/main/java/com/example/creditprofile/tradeline/service/TradelineService.java"
           - "src/main/java/com/example/creditprofile/tradeline/web/CreateTradelineRequest.java"
-          - "src/main/java/com/example/creditprofile/tradeline/web/TradelineController.java"
+          - "docs/CPS-1/build-log.md"
       artifacts:
         build_log: "docs/CPS-1/build-log.md"
     docs:
       status: "success"
-      attempt: 1
+      attempt: 2
       outputs:
         status: "COMPLETE"
       artifacts:
         documentation: "docs/CPS-1/documentation.md"
+    pr_gate:
+      status: "success"
+      outputs:
+        decision: "REJECTED"
+        decided_at: "2026-11-30T20:28:30Z"
+        notes: "code review CHANGES REQUESTED: findings 1,2,3,9"
+        previous_telemetry_run: "db21dabc-8301-43ca-8f0b-0b2147d7dbf8 (closed human_rejected)"
+        rerun: "task-build re-run scoped to review fixes (route A); step results below this gate are overwritten by attempt 2"
 action_log:
   - timestamp: "2026-11-30T18:36:00Z"
     agent: "product-feature-analyzer"
@@ -256,4 +260,57 @@ action_log:
       - "src/main/java/com/example/creditprofile/tradeline/service/TradelineService.java"
       - "docs/CPS-1/documentation.md"
       - "docs/CPS-1/index.md"
+      - "docs/CPS-1/sdlc-state.yaml"
+  - timestamp: "2026-11-30T20:30:00Z"
+    agent: "test-reviewer"
+    action_type: "file_mutate"
+    description: "Completed scoped pre-code test_design_review (attempt 2) for CPS-1 findings 1, 2, 3, 9; verdict APPROVED"
+    model: "unknown"
+    tokens_used: 12500
+    modified_files:
+      - "docs/CPS-1/test-design-review.md"
+      - "docs/CPS-1/sdlc-state.yaml"
+  - timestamp: "2026-11-30T20:32:00Z"
+    agent: "test-implementer"
+    action_type: "file_mutate"
+    description: "Scoped fix Red-phase tests (attempt 2) for findings 1, 2, 3, 9: 57 before, 10 new (67 total), 5 red, 62 green"
+    model: "Claude-Sonnet-4.5"
+    tokens_used: 38000
+    modified_files:
+      - "src/test/java/com/example/creditprofile/common/web/GlobalExceptionHandlerTests.java"
+      - "src/test/java/com/example/creditprofile/tradeline/service/TradelineServiceTests.java"
+      - "src/test/java/com/example/creditprofile/tradeline/web/CreateTradelineRequestValidationTests.java"
+      - "src/test/java/com/example/creditprofile/tradeline/web/TradelineControllerWebMvcTests.java"
+      - "src/test/java/com/example/creditprofile/consumer/service/ConsumerServiceTests.java"
+      - "src/test/java/com/example/creditprofile/consumer/web/ConsumerControllerWebMvcTests.java"
+      - "src/test/java/com/example/creditprofile/tradeline/web/TradelineOwnershipIntegrationTests.java"
+      - "docs/CPS-1/test-run-red.md"
+      - "docs/CPS-1/sdlc-state.yaml"
+  - timestamp: "2026-11-30T20:34:00Z"
+    agent: "code-feature-implementer"
+    action_type: "file_mutate"
+    description: "Scoped fix implementation (attempt 2) for CPS-1 findings 1, 2, 3, 9; mvn -B verify green 67/67; okf-guardrail-check passed; no commit"
+    model: "Gemini-4-Neon"
+    tokens_used: 30000
+    modified_files:
+      - "src/main/java/com/example/creditprofile/common/web/GlobalExceptionHandler.java"
+      - "src/main/java/com/example/creditprofile/consumer/service/ConsumerService.java"
+      - "src/main/java/com/example/creditprofile/consumer/web/CreateConsumerRequest.java"
+      - "src/main/java/com/example/creditprofile/tradeline/service/TradelineService.java"
+      - "src/main/java/com/example/creditprofile/tradeline/web/CreateTradelineRequest.java"
+      - "docs/CPS-1/build-log.md"
+      - "docs/CPS-1/sdlc-state.yaml"
+  - timestamp: "2026-11-30T20:36:00Z"
+    agent: "documentation-agent"
+    action_type: "file_mutate"
+    description: "Updated README, CHANGELOG, Javadoc, and documentation summary (attempt 2) for CPS-1 scoped review fixes; OpenAPI skipped (ASSUMED)"
+    model: "unknown"
+    tokens_used: 12000
+    modified_files:
+      - "README.md"
+      - "CHANGELOG.md"
+      - "src/main/java/com/example/creditprofile/consumer/service/ConsumerService.java"
+      - "src/main/java/com/example/creditprofile/tradeline/service/TradelineService.java"
+      - "src/main/java/com/example/creditprofile/tradeline/web/CreateTradelineRequest.java"
+      - "docs/CPS-1/documentation.md"
       - "docs/CPS-1/sdlc-state.yaml"

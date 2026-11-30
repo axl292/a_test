@@ -2,7 +2,7 @@
 type: Documentation Summary
 title: "Documentation Summary — CPS-1 Phase 1"
 description: "Summary of README, changelog and Javadoc changes for the consumers and tradelines API, with assumptions and skipped items."
-generated: { by: documentation-agent, at: 2026-11-30T20:20:00Z }
+generated: { by: documentation-agent, at: 2026-11-30T20:36:00Z }
 status: draft
 sources:
   - { title: "Architecture Contracts", path: "contracts.md" }
@@ -44,3 +44,18 @@ Only comments were added to source files; no logic, tests or `pom.xml` changed. 
 ## Open findings
 
 No BLOCKER or CRITICAL findings are linked to these documents.
+
+## Scoped fix re-run (attempt 2)
+
+Updated documentation for the scoped code-review fixes (findings 1, 2, 3, and 9; API contract unchanged):
+
+| File | Change |
+|---|---|
+| `README.md` | Updated the `Errors` section to note unknown paths under `404` and Spring MVC client errors (`405`, `415`) returning RFC 9457 `ProblemDetail` (`type: about:blank`). |
+| `CHANGELOG.md` | Added a `### Fixed` section under `## [Unreleased]` for the exception handler, tradeline validation order, and consumer `dateOfBirth` clock-based validation. |
+| `src/main/java/com/example/creditprofile/consumer/service/ConsumerService.java` | Updated class Javadoc to reflect both past-date and minimum-age clock checks. |
+| `src/main/java/com/example/creditprofile/tradeline/service/TradelineService.java` | Updated class Javadoc to reflect clock-based domain validation before consumer lookup. |
+| `src/main/java/com/example/creditprofile/tradeline/web/CreateTradelineRequest.java` | Updated record Javadoc to note that `creditLimit` and `openedDate` rules are enforced in `TradelineService`. |
+| `docs/CPS-1/documentation.md`, `docs/CPS-1/sdlc-state.yaml` | Appended this section and recorded attempt 2 in state and `action_log`. |
+
+OpenAPI (`docs/openapi.yaml`) remains skipped (none exists in the repository; scheduled for Phase 8). Jira sync was skipped because `CPS-1` is not a Jira ticket.

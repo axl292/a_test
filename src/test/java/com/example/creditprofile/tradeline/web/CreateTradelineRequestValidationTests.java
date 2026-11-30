@@ -32,19 +32,8 @@ class CreateTradelineRequestValidationTests {
     }
 
     @Test
-    @DisplayName("P1-FR-04 CR-003 EC-009: CREDIT_CARD requires non-null positive creditLimit")
-    void P1_FR_04_CR_003_creditCardRequiresPositiveCreditLimit() {
-        CreateTradelineRequest missingLimit = new CreateTradelineRequest(
-            "Example Bank",
-            AccountType.CREDIT_CARD,
-            "4821",
-            new BigDecimal("500.00"),
-            null,
-            LocalDate.of(2020, 3, 15)
-        );
-        Set<ConstraintViolation<CreateTradelineRequest>> missingViolations = validator.validate(missingLimit);
-        assertThat(missingViolations).isNotEmpty();
-
+    @DisplayName("P1-FR-04 CR-003 EC-009: When creditLimit is provided it must be greater than 0 (CREDIT_CARD null check lives in TradelineService)")
+    void P1_FR_04_CR_003_creditLimitWhenProvidedMustBePositive() {
         CreateTradelineRequest zeroLimit = new CreateTradelineRequest(
             "Example Bank",
             AccountType.CREDIT_CARD,
@@ -54,7 +43,7 @@ class CreateTradelineRequestValidationTests {
             LocalDate.of(2020, 3, 15)
         );
         Set<ConstraintViolation<CreateTradelineRequest>> zeroViolations = validator.validate(zeroLimit);
-        assertThat(zeroViolations).isNotEmpty();
+        assertThat(zeroViolations).anyMatch(v -> v.getPropertyPath().toString().equals("creditLimit"));
     }
 
     @Test

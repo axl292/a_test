@@ -1,20 +1,18 @@
 package com.example.creditprofile.tradeline.web;
 
 import com.example.creditprofile.tradeline.domain.AccountType;
-import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * Request body for {@code POST /api/v1/consumers/{consumerId}/tradelines}; {@code creditLimit} is required
- * when {@code accountType} is {@code CREDIT_CARD}.
+ * Request body for {@code POST /api/v1/consumers/{consumerId}/tradelines}; {@code creditLimit} (for
+ * {@code CREDIT_CARD}) and {@code openedDate} rules are enforced in {@code TradelineService}.
  */
 public record CreateTradelineRequest(
     @NotBlank(message = "must not be blank")
@@ -38,12 +36,5 @@ public record CreateTradelineRequest(
     BigDecimal creditLimit,
 
     @NotNull(message = "must not be null")
-    @PastOrPresent(message = "must not be in the future")
     LocalDate openedDate
-) {
-    /** Cross-field rule (CR-003): creditLimit is required when accountType is CREDIT_CARD. */
-    @AssertTrue(message = "must not be null for CREDIT_CARD")
-    public boolean isCreditLimitValidForAccountType() {
-        return accountType != AccountType.CREDIT_CARD || creditLimit != null;
-    }
-}
+) {}

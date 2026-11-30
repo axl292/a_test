@@ -79,3 +79,30 @@ Strictly minimal types, records, interfaces, exceptions, and `UnsupportedOperati
 - `tradeline/web/TradelineResponse.java` (record)
 - `tradeline/service/TradelineService.java` (`@Service` stub throwing `UnsupportedOperationException`)
 - `tradeline/web/TradelineController.java` (`@RestController` stub throwing `UnsupportedOperationException`)
+
+---
+
+## Scoped fix run (Attempt 2)
+
+- **Command:** `mvn -B test`
+- **Tests Before:** 57
+- **New Tests:** 10 (67 total)
+- **Red (Failures):** 5 (0 errors)
+- **Green (Passed):** 62 (57 baseline/adjusted + 5 new, including item 9 integration test which passes against existing behavior as expected)
+- **Skipped:** 0
+
+### Red-Phase Failure Breakdown
+
+1. `GlobalExceptionHandlerTests.NFR_001_NFR_005_unsupportedMethodReturns405ProblemDetail` — `Status expected:<405> but was:<500>` (catch-all `@ExceptionHandler(Exception.class)` intercepts `HttpRequestMethodNotSupportedException`).
+2. `GlobalExceptionHandlerTests.NFR_001_NFR_005_unsupportedMediaTypeReturns415ProblemDetailWithoutEcho` — `Status expected:<415> but was:<500>` (catch-all intercepts `HttpMediaTypeNotSupportedException`).
+3. `GlobalExceptionHandlerTests.NFR_001_NFR_005_unknownPathReturns404ProblemDetailWithoutEcho` — `Status expected:<404> but was:<500>` (catch-all intercepts `NoResourceFoundException`).
+4. `ConsumerServiceTests.FR_009_FR_012_NFR_008_futureOrTodayDateOfBirthThrowsMustBePastDate` — expected `"must be a past date"` but threw `"consumer must be at least 18 years old"`.
+5. `TradelineServiceTests.FR_010_FR_012_domainValidationRunsBeforeConsumerLookup` — expected `DomainValidationException` (`creditLimit`/`openedDate`) before consumer lookup, but threw `ConsumerNotFoundException`.
+
+### Test Adjustments for Relocated Constraints
+
+- `CreateTradelineRequestValidationTests.P1_FR_04_CR_003_creditLimitWhenProvidedMustBePositive`: removed the DTO-level `creditLimit == null` assertion (relocated to `TradelineServiceTests` per single-source-of-truth fix); kept `@DecimalMin` > 0 check for `0.00`.
+- `TradelineControllerWebMvcTests`: split `creditLimit: null` (mocking `TradelineService` throwing `DomainValidationException`) from `creditLimit: 0.00` (DTO Bean Validation), and added `FR_010_EC_011_futureOpenedDateReturns400WithoutEcho`.
+- `ConsumerControllerWebMvcTests.AC_2_FR_009_futureDateOfBirthReturns400WithoutValueEcho`: updated to mock `ConsumerService` throwing `DomainValidationException("dateOfBirth", "must be a past date")` instead of relying on DTO `@Past`.
+- `TradelineOwnershipIntegrationTests.P1_FR_06_wrongConsumerAndUnknownTradelineReturnByteIdentical404Bodies`: added `@SpringBootTest` + `@AutoConfigureMockMvc` test using real services and in-memory repositories (already passes against existing behavior).
+
