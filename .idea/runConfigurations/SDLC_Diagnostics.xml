@@ -1,0 +1,14 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="SDLC: Run Diagnostics" type="ShConfigurationType" factoryName="Shell Script">
+    <option name="SCRIPT_TEXT" value="PROMPT=&quot;Run the efx-dev-diagnose skill on $(pwd)&quot;; for cli in claude opencode; do if command -v &quot;$cli&quot; &gt;/dev/null 2&gt;&amp;1; then echo &quot;Launching via $cli...&quot;; &quot;$cli&quot; &quot;$PROMPT&quot;; exit 0; fi; done; echo &quot;No headless agent CLI found. Paste this into your AI chat panel:&quot;; echo &quot;$PROMPT&quot;" />
+    <option name="INDEPENDENT_SCRIPT_PATH" value="true" />
+    <option name="SCRIPT_PATH" value="" />
+    <option name="SCRIPT_OPTIONS" value="" />
+    <option name="INDEPENDENT_SCRIPT_WORKING_DIRECTORY" value="true" />
+    <option name="SCRIPT_WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="INDEPENDENT_INTERPRETER_PATH" value="true" />
+    <option name="INTERPRETER_PATH" value="/bin/bash" />
+    <option name="EXECUTE_IN_TERMINAL" value="true" />
+    <method v="2" />
+  </configuration>
+</component>

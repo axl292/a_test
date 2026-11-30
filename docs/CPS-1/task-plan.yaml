@@ -1,0 +1,486 @@
+schema_version: "1.0"
+story_id: "CPS-1"
+workflow: "story-task-plan"
+estimate_unit: "hours"
+tdd_refactor_required: true
+bypass_flags:
+  - flag: "no-database-schema"
+    justification: "Phase 1 uses in-memory storage behind ConsumerRepository and TradelineRepository interfaces (NFR-002, CR-001); JPA and Flyway are deferred to Phase 3."
+  - flag: "no-security-auth"
+    justification: "Phase 1 has no authentication or authorization requirements (CR-001); PII minimization and non-echoing error handling are enforced instead (NFR-003, NFR-004, NFR-005)."
+  - flag: "no-frontend"
+    justification: "CPS-1 is a backend REST API only (/api/v1/consumers/**); no UI or frontend components exist."
+
+dependency_check:
+  pom_path: "pom.xml"
+  spring_boot_version: "4.2.0"
+  java_version: "17"
+  required_dependencies_present: true
+  user_confirmation_required: false
+  dependencies_verified:
+    - "org.springframework.boot:spring-boot-starter-webmvc (present)"
+    - "org.springframework.boot:spring-boot-starter-validation (present)"
+    - "org.springframework.boot:spring-boot-starter-actuator (present)"
+    - "org.springframework.boot:spring-boot-starter-webmvc-test (present, scope=test)"
+    - "org.springframework.boot:spring-boot-starter-validation-test (present, scope=test)"
+  notes: "All required Spring Boot 4.2.0 webmvc, validation, and test starters are already declared in pom.xml; no dependency additions or Maven fetches are needed."
+
+assumed_items:
+  - id: "TP-AS-01"
+    description: "Unify service-layer validation exception name as DomainValidationException in com.example.creditprofile.common.exception (contracts.md §3 mentions ConsumerValidationException while §5 Error Taxonomy specifies DomainValidationException)."
+  - id: "TP-AS-02"
+    description: "GlobalExceptionHandler normalizes the Bean Validation field name 'creditLimitValidForAccountType' (from @AssertTrue isCreditLimitValidForAccountType) to 'creditLimit' in ProblemDetail.errors[]."
+  - id: "TP-AS-03"
+    description: "Task estimates are in hours (1h–3h per atomic task) with all tasks sized <= half day so no XL splitting is required."
+
+tasks:
+  - id: "TASK-001"
+    type: "SETUP"
+    title: "Verify pom.xml dependencies and baseline repository state"
+    linked_requirements: ["NFR-009", "NFR-011", "CR-005", "CR-006"]
+    gherkin_scenarios: []
+    depends_on: []
+    estimate: "1h"
+    risk: "low"
+    risk_rationale: "pom.xml already includes spring-boot-starter-webmvc, spring-boot-starter-validation, and their test starters; read-only verification only."
+    parallelizable: false
+    test_first: false
+    status: "not_started"
+    definition_of_done:
+      - "Confirmed pom.xml declares Java 17, Spring Boot 4.2.0, spring-boot-starter-webmvc, spring-boot-starter-validation, spring-boot-starter-webmvc-test, and spring-boot-starter-validation-test without Lombok or public <repositories>."
+      - "Confirmed CreditProfileApplication and CreditProfileApplicationTests compile and baseline okf-guardrail-check.sh passes."
+    task_notes:
+      - note: "task-defined"
+        timestamp: "2026-11-30T19:53:42Z"
+        author: "task-planner"
+        model: "Claude-Sonnet-4.5"
+    copilot_usage_breakdown:
+      model: null
+      approximate_input_tokens: null
+      approximate_output_tokens: null
+
+  - id: "TASK-002"
+    type: "BACKEND"
+    title: "Add ClockConfig and domain exceptions in common package"
+    linked_requirements: ["NFR-001", "NFR-008", "NFR-010", "FR-002", "FR-004", "FR-005", "FR-006", "FR-009", "FR-010"]
+    gherkin_scenarios:
+      - "Clock-injected determinism controls age, openedDate, and createdAt"
+      - "Get an unknown consumer by id returns 404 problem+json"
+      - "Tradeline requested under the wrong consumer returns 404 without revealing existence"
+    depends_on: ["TASK-001"]
+    estimate: "1h"
+    risk: "low"
+    risk_rationale: "Standard Spring @Configuration Clock.systemUTC() bean and simple RuntimeException subclasses; common package placement is ASSUMED in architecture.md."
+    parallelizable: true
+    test_first: false
+    status: "not_started"
+    definition_of_done:
+      - "com.example.creditprofile.common.config.ClockConfig exposes a Clock.systemUTC() @Bean."
+      - "com.example.creditprofile.common.exception.ConsumerNotFoundException, TradelineNotFoundException, and DomainValidationException (carrying field and message without PII values) are implemented."
+    task_notes:
+      - note: "task-defined"
+        timestamp: "2026-11-30T19:53:42Z"
+        author: "task-planner"
+        model: "Claude-Sonnet-4.5"
+    copilot_usage_breakdown:
+      model: null
+      approximate_input_tokens: null
+      approximate_output_tokens: null
+
+  - id: "TASK-003"
+    type: "BACKEND"
+    title: "Implement GlobalExceptionHandler (@RestControllerAdvice) for RFC 9457 ProblemDetail"
+    linked_requirements: ["NFR-001", "NFR-005", "FR-012", "EC-001", "EC-002", "EC-003", "EC-005", "EC-006", "EC-007", "EC-008", "EC-009", "EC-010", "EC-011", "EC-012", "EC-013", "AS-03", "AS-07"]
+    gherkin_scenarios:
+      - "Consumer with future dateOfBirth returns 400 problem+json without echoing submitted value"
+      - "Malformed JSON request body returns 400 problem+json without echoing content"
+      - "Malformed UUID in path returns 404 problem+json"
+    depends_on: ["TASK-002"]
+    estimate: "2h"
+    risk: "medium"
+    risk_rationale: "Must normalize cross-field @AssertTrue field name (creditLimitValidForAccountType -> creditLimit), handle MethodArgumentTypeMismatchException as 404 (AS-03), and guarantee submitted PII/values are never echoed."
+    parallelizable: false
+    test_first: true
+    tests_to_write_first:
+      - "GlobalExceptionHandlerTest (unit/WebMvc): P1-FR-02 / NFR-001 / NFR-005 — verifies 400 ProblemDetail with errors[{field,message}] and no value echo, 400 malformed JSON, 404 about:blank for ConsumerNotFoundException/TradelineNotFoundException/non-UUID path, and 500 generic ProblemDetail."
+    status: "not_started"
+    definition_of_done:
+      - "com.example.creditprofile.common.web.GlobalExceptionHandler maps MethodArgumentNotValidException, DomainValidationException, HttpMessageNotReadableException, ConsumerNotFoundException, TradelineNotFoundException, MethodArgumentTypeMismatchException (UUID -> 404), and Exception (500) to application/problem+json with type about:blank."
+      - "errors[] contains only {field, message} objects and never echoes submitted values."
+    task_notes:
+      - note: "task-defined"
+        timestamp: "2026-11-30T19:53:42Z"
+        author: "task-planner"
+        model: "Claude-Sonnet-4.5"
+    copilot_usage_breakdown:
+      model: null
+      approximate_input_tokens: null
+      approximate_output_tokens: null
+
+  - id: "TASK-004"
+    type: "BACKEND"
+    title: "Implement Consumer domain record, ConsumerRepository interface, and InMemoryConsumerRepository"
+    linked_requirements: ["P1-FR-01", "P1-FR-02", "P1-FR-03", "FR-001", "FR-002", "FR-003", "FR-008", "NFR-002", "NFR-004", "NFR-010", "NFR-011", "EC-014", "AS-01", "AS-02"]
+    gherkin_scenarios:
+      - "List all consumers returns all created consumers in insertion order"
+      - "List consumers when none exist returns an empty array"
+      - "Repository seam allows swapping storage implementation without changing service behavior"
+    depends_on: ["TASK-001"]
+    estimate: "1.5h"
+    risk: "low"
+    risk_rationale: "Plain Java 17 record and thread-safe insertion-ordered LinkedHashMap repository; no Spring Data/JPA types in interface."
+    parallelizable: true
+    test_first: true
+    tests_to_write_first:
+      - "InMemoryConsumerRepositoryTest (unit): P1-FR-01 / P1-FR-02 / P1-FR-03 / NFR-002 — verifies save, findById, empty findAll, and insertion-ordered findAll."
+    status: "not_started"
+    definition_of_done:
+      - "com.example.creditprofile.consumer.domain.Consumer record has id, firstName, lastName, dateOfBirth, createdAt."
+      - "com.example.creditprofile.consumer.repository.ConsumerRepository interface declares save, findById, findAll."
+      - "com.example.creditprofile.consumer.repository.InMemoryConsumerRepository implements ConsumerRepository with thread-safe insertion ordering."
+    task_notes:
+      - note: "task-defined"
+        timestamp: "2026-11-30T19:53:42Z"
+        author: "task-planner"
+        model: "Claude-Sonnet-4.5"
+    copilot_usage_breakdown:
+      model: null
+      approximate_input_tokens: null
+      approximate_output_tokens: null
+
+  - id: "TASK-005"
+    type: "BACKEND"
+    title: "Implement Consumer DTOs (CreateConsumerRequest, ConsumerResponse) with Bean Validation"
+    linked_requirements: ["P1-FR-01", "P1-FR-07", "FR-001", "FR-007", "FR-008", "FR-009", "NFR-004", "NFR-011", "CR-004", "EC-001", "EC-012", "EC-016", "AS-08"]
+    gherkin_scenarios:
+      - "Create a consumer with valid data returns 201 and generated fields"
+      - "Consumer input validation rejects blank or over-length names"
+      - "Client-supplied server fields and extra PII fields are ignored"
+    depends_on: ["TASK-001"]
+    estimate: "1h"
+    risk: "low"
+    risk_rationale: "Immutable Java 17 records with standard Jakarta Bean Validation annotations (@NotBlank, @Size, @NotNull, @Past)."
+    parallelizable: true
+    test_first: false
+    status: "not_started"
+    definition_of_done:
+      - "com.example.creditprofile.consumer.web.CreateConsumerRequest validates firstName (1..50 not blank), lastName (1..50 not blank), and dateOfBirth (@NotNull, @Past), with no id/createdAt/extra PII fields."
+      - "com.example.creditprofile.consumer.web.ConsumerResponse exposes id, firstName, lastName, dateOfBirth, createdAt (Instant UTC)."
+    task_notes:
+      - note: "task-defined"
+        timestamp: "2026-11-30T19:53:42Z"
+        author: "task-planner"
+        model: "Claude-Sonnet-4.5"
+    copilot_usage_breakdown:
+      model: null
+      approximate_input_tokens: null
+      approximate_output_tokens: null
+
+  - id: "TASK-006"
+    type: "BACKEND"
+    title: "Implement ConsumerService with Clock-deterministic 18+ age validation and unit tests (TDD)"
+    linked_requirements: ["P1-FR-01", "P1-FR-02", "P1-FR-03", "P1-FR-07", "FR-001", "FR-002", "FR-003", "FR-007", "FR-008", "FR-009", "NFR-002", "NFR-005", "NFR-008", "NFR-010", "NFR-012", "EC-008", "EC-014", "AS-01", "AS-02", "AS-05"]
+    gherkin_scenarios:
+      - "Create a consumer with valid data returns 201 and generated fields"
+      - "Get an existing consumer by id returns 200"
+      - "Get an unknown consumer by id returns 404 problem+json"
+      - "List all consumers returns all created consumers in insertion order"
+      - "Duplicate consumers with identical name and dateOfBirth are allowed"
+      - "Consumer younger than 18 years old returns 400 on dateOfBirth"
+      - "Consumer on their exact 18th birthday in UTC is accepted"
+      - "Clock-injected determinism controls age, openedDate, and createdAt"
+    depends_on: ["TASK-002", "TASK-004", "TASK-005"]
+    estimate: "2h"
+    risk: "medium"
+    risk_rationale: "UTC 18th-birthday boundary calculation using injected Clock and strict zero-PII logging (log consumerId only) must be exact."
+    parallelizable: false
+    test_first: true
+    tests_to_write_first:
+      - "ConsumerServiceTest (unit with fixed UTC Clock): P1-FR-01 createConsumer generates UUID and Instant.now(clock), allows duplicates (AS-01); P1-FR-02 getConsumer returns consumer or throws ConsumerNotFoundException; P1-FR-03 listConsumers returns insertion-ordered list; P1-FR-07 server-generated id; 18+ age boundary (rejects 18th birthday minus 1 day, accepts exact 18th birthday in UTC)."
+    status: "not_started"
+    definition_of_done:
+      - "ConsumerServiceTest written first with P1-FR-01, P1-FR-02, P1-FR-03, P1-FR-07 in @DisplayName or comments and all tests pass."
+      - "com.example.creditprofile.consumer.service.ConsumerService uses constructor injection (ConsumerRepository, Clock), logs only UUIDs, and enforces >= 18 age rule in UTC."
+    task_notes:
+      - note: "task-defined"
+        timestamp: "2026-11-30T19:53:42Z"
+        author: "task-planner"
+        model: "Claude-Sonnet-4.5"
+    copilot_usage_breakdown:
+      model: null
+      approximate_input_tokens: null
+      approximate_output_tokens: null
+
+  - id: "TASK-007"
+    type: "BACKEND"
+    title: "Implement ConsumerController and @WebMvcTest slice tests (TDD)"
+    linked_requirements: ["P1-FR-01", "P1-FR-02", "P1-FR-03", "P1-FR-07", "FR-001", "FR-002", "FR-003", "FR-007", "FR-008", "FR-009", "FR-012", "NFR-001", "NFR-004", "NFR-005", "NFR-006", "NFR-007", "NFR-010", "NFR-012", "CR-004", "AC-1", "AC-2", "EC-001", "EC-008", "EC-012", "EC-013", "EC-014", "EC-016", "AS-03", "AS-06", "AS-07", "AS-08"]
+    gherkin_scenarios:
+      - "Create a consumer with valid data returns 201 and generated fields"
+      - "Get an existing consumer by id returns 200"
+      - "Get an unknown consumer by id returns 404 problem+json"
+      - "List all consumers returns all created consumers in insertion order"
+      - "List consumers when none exist returns an empty array"
+      - "Consumer with future dateOfBirth returns 400 problem+json without echoing submitted value"
+      - "Consumer input validation rejects blank or over-length names"
+      - "Malformed UUID in path returns 404 problem+json"
+      - "Malformed JSON request body returns 400 problem+json without echoing content"
+      - "Location headers match resource paths on consumer and tradeline creation"
+    depends_on: ["TASK-003", "TASK-006"]
+    estimate: "2.5h"
+    risk: "medium"
+    risk_rationale: "Must verify Location header URI, ProblemDetail content-type and errors[] structure, and absence of echoed PII values in @WebMvcTest."
+    parallelizable: false
+    test_first: true
+    tests_to_write_first:
+      - "ConsumerControllerWebMvcTest (@WebMvcTest): P1-FR-01 POST /api/v1/consumers 201 + Location /api/v1/consumers/{id}; P1-FR-02 GET /{id} 200 & 404 ProblemDetail & malformed UUID 404; P1-FR-03 GET /api/v1/consumers 200 list & empty []; P1-FR-07 ignores client id/extra fields; AC-2 future/under-18 DOB 400 ProblemDetail without value echo; blank/over-length names 400; malformed JSON 400."
+    status: "not_started"
+    definition_of_done:
+      - "ConsumerControllerWebMvcTest written first with P1-FR-01, P1-FR-02, P1-FR-03, P1-FR-07 in @DisplayName or comments and all tests pass."
+      - "com.example.creditprofile.consumer.web.ConsumerController maps /api/v1/consumers, injects only ConsumerService, and returns 201 + Location on POST."
+    task_notes:
+      - note: "task-defined"
+        timestamp: "2026-11-30T19:53:42Z"
+        author: "task-planner"
+        model: "Claude-Sonnet-4.5"
+    copilot_usage_breakdown:
+      model: null
+      approximate_input_tokens: null
+      approximate_output_tokens: null
+
+  - id: "TASK-008"
+    type: "BACKEND"
+    title: "Implement AccountType, Tradeline domain record, TradelineRepository interface, and InMemoryTradelineRepository"
+    linked_requirements: ["P1-FR-04", "P1-FR-05", "P1-FR-06", "FR-004", "FR-005", "FR-006", "FR-013", "NFR-002", "NFR-003", "NFR-010", "NFR-011", "CR-002", "CR-007", "EC-004", "EC-005", "EC-015", "AS-02", "AS-10"]
+    gherkin_scenarios:
+      - "List tradelines for a consumer returns only that consumer's tradelines"
+      - "Tradeline requested under the wrong consumer returns 404 without revealing existence"
+      - "Repository seam allows swapping storage implementation without changing service behavior"
+    depends_on: ["TASK-001"]
+    estimate: "1.5h"
+    risk: "low"
+    risk_rationale: "Thread-safe LinkedHashMap repository with consumer-scoped queries findByConsumerId and findByConsumerIdAndId; no status field in Phase 1 (CR-007)."
+    parallelizable: true
+    test_first: true
+    tests_to_write_first:
+      - "InMemoryTradelineRepositoryTest (unit): P1-FR-04 / P1-FR-05 / P1-FR-06 / NFR-002 — verifies save, insertion-ordered findByConsumerId isolation between consumer A and consumer B, and findByConsumerIdAndId returning empty when consumerId does not match."
+    status: "not_started"
+    definition_of_done:
+      - "com.example.creditprofile.tradeline.domain.AccountType defines CREDIT_CARD, MORTGAGE, AUTO_LOAN, STUDENT_LOAN, PERSONAL_LOAN."
+      - "com.example.creditprofile.tradeline.domain.Tradeline record has id, consumerId, creditorName, accountType, accountNumberLast4, balance, creditLimit, openedDate, createdAt (no status field)."
+      - "TradelineRepository interface and InMemoryTradelineRepository implement save, findByConsumerId, findByConsumerIdAndId."
+    task_notes:
+      - note: "task-defined"
+        timestamp: "2026-11-30T19:53:42Z"
+        author: "task-planner"
+        model: "Claude-Sonnet-4.5"
+    copilot_usage_breakdown:
+      model: null
+      approximate_input_tokens: null
+      approximate_output_tokens: null
+
+  - id: "TASK-009"
+    type: "BACKEND"
+    title: "Implement Tradeline DTOs (CreateTradelineRequest, TradelineResponse) with validation and cross-field creditLimit rule"
+    linked_requirements: ["P1-FR-04", "P1-FR-07", "FR-004", "FR-007", "FR-010", "FR-011", "NFR-003", "NFR-011", "CR-002", "CR-003", "CR-004", "CR-007", "EC-003", "EC-009", "EC-010", "EC-011", "EC-012", "EC-016", "AS-04", "AS-08", "AS-09"]
+    gherkin_scenarios:
+      - "Create a tradeline for an existing consumer returns 201 with generated fields"
+      - "Tradeline with negative balance returns 400 without echoing submitted value"
+      - "CREDIT_CARD tradeline without positive creditLimit returns 400"
+      - "Non-CREDIT_CARD tradeline accepts omitted or positive creditLimit"
+      - "Full account number in accountNumberLast4 is rejected with 400 and never stored"
+      - "Tradeline creditorName validation rejects blank or over-100-character values"
+      - "Tradeline balance with more than 2 decimal places returns 400"
+      - "Client-supplied server fields and extra PII fields are ignored"
+    depends_on: ["TASK-008"]
+    estimate: "1.5h"
+    risk: "medium"
+    risk_rationale: "Cross-field @AssertTrue rule for CREDIT_CARD creditLimit, @Digits(integer=15, fraction=2), and @Pattern(\\\\d{4}) must align with GlobalExceptionHandler field normalization."
+    parallelizable: true
+    test_first: true
+    tests_to_write_first:
+      - "CreateTradelineRequestValidationTest (unit Validator): P1-FR-04 / CR-003 — verifies CREDIT_CARD requires non-null creditLimit > 0, non-CREDIT_CARD allows null or > 0 creditLimit, accountNumberLast4 rejects full account numbers, balance rejects negative and > 2 decimals."
+    status: "not_started"
+    definition_of_done:
+      - "CreateTradelineRequest validates creditorName, accountType, accountNumberLast4 (\\\\d{4}), balance (>=0, 2 decimals), creditLimit (>0, 2 decimals), openedDate (@PastOrPresent), and isCreditLimitValidForAccountType()."
+      - "TradelineResponse exposes id, consumerId, creditorName, accountType, accountNumberLast4, balance, creditLimit, openedDate, createdAt."
+    task_notes:
+      - note: "task-defined"
+        timestamp: "2026-11-30T19:53:42Z"
+        author: "task-planner"
+        model: "Claude-Sonnet-4.5"
+    copilot_usage_breakdown:
+      model: null
+      approximate_input_tokens: null
+      approximate_output_tokens: null
+
+  - id: "TASK-010"
+    type: "BACKEND"
+    title: "Implement TradelineService with Clock-deterministic openedDate check and unit tests (TDD)"
+    linked_requirements: ["P1-FR-04", "P1-FR-05", "P1-FR-06", "P1-FR-07", "FR-004", "FR-005", "FR-006", "FR-007", "FR-010", "FR-011", "FR-013", "NFR-002", "NFR-003", "NFR-005", "NFR-008", "NFR-010", "NFR-012", "CR-003", "AC-3", "AC-5", "AC-6", "EC-002", "EC-004", "EC-005", "EC-006", "EC-007", "EC-011", "EC-015", "AS-02", "AS-05", "AS-10"]
+    gherkin_scenarios:
+      - "Create a tradeline for an existing consumer returns 201 with generated fields"
+      - "Post a tradeline for an unknown consumer returns 404 and stores nothing"
+      - "List tradelines for a consumer returns only that consumer's tradelines"
+      - "List tradelines for an existing consumer with no tradelines returns an empty array"
+      - "List tradelines for an unknown consumer returns 404"
+      - "Get a tradeline belonging to the requested consumer returns 200"
+      - "Tradeline requested under the wrong consumer returns 404 without revealing existence"
+      - "Get an unknown tradeline under an existing consumer returns 404"
+      - "Tradeline openedDate rejects future dates and accepts today in UTC"
+      - "Duplicate tradelines under the same consumer are allowed"
+      - "Clock-injected determinism controls age, openedDate, and createdAt"
+    depends_on: ["TASK-002", "TASK-004", "TASK-008", "TASK-009"]
+    estimate: "2.5h"
+    risk: "medium"
+    risk_rationale: "Must verify consumer existence before storing tradeline (AC-3), enforce consumerId isolation on get/list (AC-5, AC-6), and evaluate openedDate <= today(Clock UTC)."
+    parallelizable: false
+    test_first: true
+    tests_to_write_first:
+      - "TradelineServiceTest (unit with fixed UTC Clock): P1-FR-04 createTradeline for existing consumer & ConsumerNotFoundException for unknown consumer with zero saves; P1-FR-05 listTradelines isolated per consumer & 404 for unknown consumer; P1-FR-06 getTradeline returns match & throws TradelineNotFoundException when owned by another consumer; P1-FR-07 server-generated id & path consumerId; openedDate today(UTC) allowed vs tomorrow rejected."
+    status: "not_started"
+    definition_of_done:
+      - "TradelineServiceTest written first with P1-FR-04, P1-FR-05, P1-FR-06, P1-FR-07 in @DisplayName or comments and all tests pass."
+      - "com.example.creditprofile.tradeline.service.TradelineService uses constructor injection (TradelineRepository, ConsumerRepository, Clock) and logs only consumerId/tradelineId."
+    task_notes:
+      - note: "task-defined"
+        timestamp: "2026-11-30T19:53:42Z"
+        author: "task-planner"
+        model: "Claude-Sonnet-4.5"
+    copilot_usage_breakdown:
+      model: null
+      approximate_input_tokens: null
+      approximate_output_tokens: null
+
+  - id: "TASK-011"
+    type: "BACKEND"
+    title: "Implement TradelineController and @WebMvcTest slice tests (TDD)"
+    linked_requirements: ["P1-FR-04", "P1-FR-05", "P1-FR-06", "P1-FR-07", "FR-004", "FR-005", "FR-006", "FR-007", "FR-010", "FR-011", "FR-012", "FR-013", "NFR-001", "NFR-003", "NFR-005", "NFR-006", "NFR-007", "NFR-010", "NFR-012", "CR-002", "CR-003", "CR-004", "CR-007", "AC-3", "AC-4", "AC-5", "AC-6", "EC-002", "EC-003", "EC-004", "EC-005", "EC-006", "EC-007", "EC-009", "EC-010", "EC-011", "EC-012", "EC-013", "EC-015", "EC-016", "AS-03", "AS-04", "AS-06", "AS-07", "AS-08", "AS-09"]
+    gherkin_scenarios:
+      - "Create a tradeline for an existing consumer returns 201 with generated fields"
+      - "Post a tradeline for an unknown consumer returns 404 and stores nothing"
+      - "List tradelines for a consumer returns only that consumer's tradelines"
+      - "Get a tradeline belonging to the requested consumer returns 200"
+      - "Tradeline requested under the wrong consumer returns 404 without revealing existence"
+      - "Tradeline with negative balance returns 400 without echoing submitted value"
+      - "CREDIT_CARD tradeline without positive creditLimit returns 400"
+      - "Non-CREDIT_CARD tradeline accepts omitted or positive creditLimit"
+      - "Full account number in accountNumberLast4 is rejected with 400 and never stored"
+      - "Tradeline creditorName validation rejects blank or over-100-character values"
+      - "Tradeline balance with more than 2 decimal places returns 400"
+      - "Location headers match resource paths on consumer and tradeline creation"
+    depends_on: ["TASK-003", "TASK-010"]
+    estimate: "3h"
+    risk: "medium"
+    risk_rationale: "Covers multiple validation rules (negative balance, CREDIT_CARD creditLimit, 4-digit last4, >2 decimals), Location header format, and indistinguishable 404 ProblemDetail for wrong-consumer tradeline lookup."
+    parallelizable: false
+    test_first: true
+    tests_to_write_first:
+      - "TradelineControllerWebMvcTest (@WebMvcTest): P1-FR-04 POST 201 + Location /api/v1/consumers/{cId}/tradelines/{tId}, 404 unknown consumer; P1-FR-05 GET list 200, empty [], 404 unknown consumer; P1-FR-06 GET single 200 & 404 wrong consumer identical shape; P1-FR-07 ignores client id/consumerId/extra PII; AC-4 negative balance, CREDIT_CARD missing/zero creditLimit, full accountNumberLast4, >2 decimals 400 ProblemDetail without value echo."
+    status: "not_started"
+    definition_of_done:
+      - "TradelineControllerWebMvcTest written first with P1-FR-04, P1-FR-05, P1-FR-06, P1-FR-07 in @DisplayName or comments and all tests pass."
+      - "com.example.creditprofile.tradeline.web.TradelineController maps /api/v1/consumers/{consumerId}/tradelines, injects only TradelineService, and returns 201 + Location on POST."
+    task_notes:
+      - note: "task-defined"
+        timestamp: "2026-11-30T19:53:42Z"
+        author: "task-planner"
+        model: "Claude-Sonnet-4.5"
+    copilot_usage_breakdown:
+      model: null
+      approximate_input_tokens: null
+      approximate_output_tokens: null
+
+  - id: "TASK-012"
+    type: "TEST"
+    title: "Final verification: mvn -B verify, okf-guardrail-check.sh, and requirement-id traceability check"
+    linked_requirements: ["P1-FR-01", "P1-FR-02", "P1-FR-03", "P1-FR-04", "P1-FR-05", "P1-FR-06", "P1-FR-07", "NFR-006", "NFR-007", "NFR-009", "CR-001", "CR-005", "CR-006"]
+    gherkin_scenarios:
+      - "All 32 scenarios in docs/CPS-1/test-cases.feature verified via unit and @WebMvcTest suites"
+    depends_on: ["TASK-007", "TASK-011"]
+    estimate: "1h"
+    risk: "low"
+    risk_rationale: "Automated build, test, guardrail, and requirement-ID-to-test traceability verification."
+    parallelizable: false
+    test_first: false
+    status: "not_started"
+    definition_of_done:
+      - "mvn -B verify exits 0 with all unit and @WebMvcTest tests passing."
+      - "scripts/okf-guardrail-check.sh exits 0 with zero violations."
+      - "Every P1-FR-01..P1-FR-07 id appears in at least one test @DisplayName or comment and maps to passing tests."
+    task_notes:
+      - note: "task-defined"
+        timestamp: "2026-11-30T19:53:42Z"
+        author: "task-planner"
+        model: "Claude-Sonnet-4.5"
+    copilot_usage_breakdown:
+      model: null
+      approximate_input_tokens: null
+      approximate_output_tokens: null
+
+traceability:
+  P1-FR-01: ["TASK-004", "TASK-005", "TASK-006", "TASK-007", "TASK-012"]
+  P1-FR-02: ["TASK-004", "TASK-006", "TASK-007", "TASK-012"]
+  P1-FR-03: ["TASK-004", "TASK-006", "TASK-007", "TASK-012"]
+  P1-FR-04: ["TASK-008", "TASK-009", "TASK-010", "TASK-011", "TASK-012"]
+  P1-FR-05: ["TASK-008", "TASK-010", "TASK-011", "TASK-012"]
+  P1-FR-06: ["TASK-008", "TASK-010", "TASK-011", "TASK-012"]
+  P1-FR-07: ["TASK-005", "TASK-006", "TASK-007", "TASK-009", "TASK-010", "TASK-011", "TASK-012"]
+  FR-001: ["TASK-004", "TASK-005", "TASK-006", "TASK-007"]
+  FR-002: ["TASK-002", "TASK-004", "TASK-006", "TASK-007"]
+  FR-003: ["TASK-004", "TASK-006", "TASK-007"]
+  FR-004: ["TASK-002", "TASK-008", "TASK-009", "TASK-010", "TASK-011"]
+  FR-005: ["TASK-002", "TASK-008", "TASK-010", "TASK-011"]
+  FR-006: ["TASK-002", "TASK-008", "TASK-010", "TASK-011"]
+  FR-007: ["TASK-005", "TASK-006", "TASK-007", "TASK-009", "TASK-010", "TASK-011"]
+  FR-008: ["TASK-004", "TASK-005", "TASK-006", "TASK-007"]
+  FR-009: ["TASK-002", "TASK-005", "TASK-006", "TASK-007"]
+  FR-010: ["TASK-002", "TASK-009", "TASK-010", "TASK-011"]
+  FR-011: ["TASK-009", "TASK-010", "TASK-011"]
+  FR-012: ["TASK-003", "TASK-007", "TASK-011"]
+  FR-013: ["TASK-008", "TASK-010", "TASK-011"]
+  NFR-001: ["TASK-002", "TASK-003", "TASK-007", "TASK-011"]
+  NFR-002: ["TASK-004", "TASK-006", "TASK-008", "TASK-010"]
+  NFR-003: ["TASK-008", "TASK-009", "TASK-010", "TASK-011"]
+  NFR-004: ["TASK-004", "TASK-005", "TASK-007"]
+  NFR-005: ["TASK-003", "TASK-006", "TASK-007", "TASK-010", "TASK-011"]
+  NFR-006: ["TASK-007", "TASK-011", "TASK-012"]
+  NFR-007: ["TASK-007", "TASK-011", "TASK-012"]
+  NFR-008: ["TASK-002", "TASK-006", "TASK-010"]
+  NFR-009: ["TASK-001", "TASK-012"]
+  NFR-010: ["TASK-002", "TASK-004", "TASK-006", "TASK-007", "TASK-008", "TASK-010", "TASK-011"]
+  NFR-011: ["TASK-001", "TASK-004", "TASK-005", "TASK-008", "TASK-009"]
+  NFR-012: ["TASK-006", "TASK-007", "TASK-010", "TASK-011"]
+  CR-001: ["TASK-012"]
+  CR-002: ["TASK-008", "TASK-009", "TASK-011"]
+  CR-003: ["TASK-009", "TASK-010", "TASK-011"]
+  CR-004: ["TASK-005", "TASK-007", "TASK-009", "TASK-011"]
+  CR-005: ["TASK-001", "TASK-012"]
+  CR-006: ["TASK-001", "TASK-012"]
+  CR-007: ["TASK-008", "TASK-009", "TASK-011"]
+  EC-001: ["TASK-003", "TASK-005", "TASK-007"]
+  EC-002: ["TASK-003", "TASK-010", "TASK-011"]
+  EC-003: ["TASK-003", "TASK-009", "TASK-011"]
+  EC-004: ["TASK-008", "TASK-010", "TASK-011"]
+  EC-005: ["TASK-003", "TASK-008", "TASK-010", "TASK-011"]
+  EC-006: ["TASK-003", "TASK-010", "TASK-011"]
+  EC-007: ["TASK-003", "TASK-010", "TASK-011"]
+  EC-008: ["TASK-003", "TASK-006", "TASK-007"]
+  EC-009: ["TASK-003", "TASK-009", "TASK-011"]
+  EC-010: ["TASK-003", "TASK-009", "TASK-011"]
+  EC-011: ["TASK-003", "TASK-009", "TASK-010", "TASK-011"]
+  EC-012: ["TASK-003", "TASK-005", "TASK-007", "TASK-009", "TASK-011"]
+  EC-013: ["TASK-003", "TASK-007", "TASK-011"]
+  EC-014: ["TASK-004", "TASK-006", "TASK-007"]
+  EC-015: ["TASK-008", "TASK-010", "TASK-011"]
+  EC-016: ["TASK-005", "TASK-007", "TASK-009", "TASK-011"]
+  AS-01: ["TASK-004", "TASK-006"]
+  AS-02: ["TASK-004", "TASK-006", "TASK-008", "TASK-010"]
+  AS-03: ["TASK-003", "TASK-007", "TASK-011"]
+  AS-04: ["TASK-009", "TASK-011"]
+  AS-05: ["TASK-006", "TASK-010"]
+  AS-06: ["TASK-007", "TASK-011"]
+  AS-07: ["TASK-003", "TASK-007", "TASK-011"]
+  AS-08: ["TASK-005", "TASK-007", "TASK-009", "TASK-011"]
+  AS-09: ["TASK-009", "TASK-011"]
+  AS-10: ["TASK-008", "TASK-010"]

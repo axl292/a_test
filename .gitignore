@@ -1,0 +1,8 @@
+target/
+.okf-cache/
+.idea/*
+!.idea/scopes/
+!.idea/runConfigurations/
+*.iml
+.vscode/
+.DS_Store

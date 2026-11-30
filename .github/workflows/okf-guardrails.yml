@@ -1,0 +1,29 @@
+name: OKF Guardrails
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  okf-guardrails:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v4
+
+      - name: Check out the okf-test bundle
+        uses: actions/checkout@v4
+        with:
+          repository: Equifax/okf-test
+          ref: add-workflow-prompts
+          token: ${{ secrets.OKF_READ_TOKEN }}
+          path: okf-test
+
+      - name: Check against OKF guardrails
+        env:
+          OKF_PATH: ${{ github.workspace }}/okf-test
+        run: scripts/okf-guardrail-check.sh

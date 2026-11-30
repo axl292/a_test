@@ -1,0 +1,3 @@
+<component name="DependencyValidationManager">
+  <scope name="SDLC Principles" pattern="file:AGENTS.md||file:CLAUDE.md||file:.principles//*" />
+</component>
