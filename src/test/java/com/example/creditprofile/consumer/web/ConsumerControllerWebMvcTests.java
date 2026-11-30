@@ -172,6 +172,9 @@ class ConsumerControllerWebMvcTests {
     @Test
     @DisplayName("FR-009 FR-012 AC-2 EC-001 NFR-005: Future dateOfBirth returns 400 problem+json without value echo")
     void AC_2_FR_009_futureDateOfBirthReturns400WithoutValueEcho() throws Exception {
+        given(consumerService.createConsumer(any(CreateConsumerRequest.class)))
+            .willThrow(new DomainValidationException("dateOfBirth", "must be a past date"));
+
         mockMvc.perform(post("/api/v1/consumers")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -187,8 +190,6 @@ class ConsumerControllerWebMvcTests {
             .andExpect(jsonPath("$.status").value(400))
             .andExpect(jsonPath("$.errors[*].field", hasItem("dateOfBirth")))
             .andExpect(content().string(not(containsString("2027-01-01"))));
-
-        verifyNoInteractions(consumerService);
     }
 
     @Test

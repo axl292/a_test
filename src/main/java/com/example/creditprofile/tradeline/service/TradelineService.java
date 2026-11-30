@@ -17,7 +17,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-/** Creates and reads tradelines owned by a consumer; unknown owners and foreign tradelines resolve to not found. */
+/**
+ * Creates and reads tradelines owned by a consumer; unknown owners and foreign tradelines resolve to not found.
+ * Request rules are validated before the owner lookup, so an invalid body yields 400 before 404.
+ */
 @Service
 public class TradelineService {
 
@@ -38,13 +41,13 @@ public class TradelineService {
     }
 
     public TradelineResponse createTradeline(UUID consumerId, CreateTradelineRequest request) {
-        requireConsumerExists(consumerId);
         if (request.openedDate().isAfter(LocalDate.now(clock))) {
             throw new DomainValidationException("openedDate", "must not be in the future");
         }
         if (request.accountType() == AccountType.CREDIT_CARD && request.creditLimit() == null) {
             throw new DomainValidationException("creditLimit", "must not be null for CREDIT_CARD");
         }
+        requireConsumerExists(consumerId);
         Tradeline tradeline = new Tradeline(
             UUID.randomUUID(),
             consumerId,

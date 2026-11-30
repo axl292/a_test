@@ -32,19 +32,8 @@ class CreateTradelineRequestValidationTests {
     }
 
     @Test
-    @DisplayName("P1-FR-04 CR-003 EC-009: CREDIT_CARD requires non-null positive creditLimit")
+    @DisplayName("P1-FR-04 CR-003 EC-009: CREDIT_CARD rejects zero creditLimit at DTO validation")
     void P1_FR_04_CR_003_creditCardRequiresPositiveCreditLimit() {
-        CreateTradelineRequest missingLimit = new CreateTradelineRequest(
-            "Example Bank",
-            AccountType.CREDIT_CARD,
-            "4821",
-            new BigDecimal("500.00"),
-            null,
-            LocalDate.of(2020, 3, 15)
-        );
-        Set<ConstraintViolation<CreateTradelineRequest>> missingViolations = validator.validate(missingLimit);
-        assertThat(missingViolations).isNotEmpty();
-
         CreateTradelineRequest zeroLimit = new CreateTradelineRequest(
             "Example Bank",
             AccountType.CREDIT_CARD,

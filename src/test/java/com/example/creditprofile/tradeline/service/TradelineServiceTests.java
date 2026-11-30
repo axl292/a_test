@@ -236,4 +236,52 @@ class TradelineServiceTests {
         assertThat(altService.getTradeline(consumerAId, created.id())).isEqualTo(created);
         assertThat(altService.listTradelines(consumerAId)).containsExactly(created);
     }
+
+    @Test
+    @DisplayName("FR-010 CR-003 EC-009: CREDIT_CARD with null creditLimit throws DomainValidationException on creditLimit")
+    void FR_010_CR_003_creditCardNullCreditLimitThrowsDomainValidationException() {
+        seedConsumers();
+        CreateTradelineRequest request = new CreateTradelineRequest(
+            "Example Bank",
+            AccountType.CREDIT_CARD,
+            "4821",
+            new BigDecimal("500.00"),
+            null,
+            LocalDate.of(2020, 3, 15)
+        );
+
+        assertThatThrownBy(() -> service.createTradeline(consumerAId, request))
+            .isInstanceOf(DomainValidationException.class)
+            .satisfies(ex -> assertThat(((DomainValidationException) ex).getField()).isEqualTo("creditLimit"));
+    }
+
+    @Test
+    @DisplayName("FR-010 CR-003: Invalid body with unknown consumer throws DomainValidationException (400) before ConsumerNotFoundException (404)")
+    void FR_010_invalidBodyWithUnknownConsumerThrowsDomainValidationBeforeNotFound() {
+        UUID unknownConsumer = UUID.fromString("00000000-0000-0000-0000-000000000999");
+
+        CreateTradelineRequest nullCreditLimitForCard = new CreateTradelineRequest(
+            "Example Bank",
+            AccountType.CREDIT_CARD,
+            "4821",
+            new BigDecimal("500.00"),
+            null,
+            LocalDate.of(2020, 3, 15)
+        );
+        assertThatThrownBy(() -> service.createTradeline(unknownConsumer, nullCreditLimitForCard))
+            .isInstanceOf(DomainValidationException.class)
+            .satisfies(ex -> assertThat(((DomainValidationException) ex).getField()).isEqualTo("creditLimit"));
+
+        CreateTradelineRequest futureOpenedDate = new CreateTradelineRequest(
+            "Example Bank",
+            AccountType.AUTO_LOAN,
+            "4821",
+            new BigDecimal("500.00"),
+            null,
+            LocalDate.of(2026, 12, 1)
+        );
+        assertThatThrownBy(() -> service.createTradeline(unknownConsumer, futureOpenedDate))
+            .isInstanceOf(DomainValidationException.class)
+            .satisfies(ex -> assertThat(((DomainValidationException) ex).getField()).isEqualTo("openedDate"));
+    }
 }

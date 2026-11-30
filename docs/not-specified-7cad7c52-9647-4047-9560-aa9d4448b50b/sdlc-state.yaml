@@ -1,0 +1,109 @@
+story_id: not-specified-7cad7c52-9647-4047-9560-aa9d4448b50b
+active_workflow: bug-fix
+current_step: pr_gate
+status: paused_for_review
+blocked_reason: null
+total_tokens_used: 0
+artifacts: {}
+inputs:
+  model_choice: keep
+workflows_state:
+  bug-fix:
+    diagnose:
+      status: success
+      outputs:
+        status: COMPLETE
+        findings:
+        - 1
+        - 2
+        - 3
+        - 9
+    root_cause_gate:
+      status: success
+      outputs:
+        decision: APPROVED
+        note: finding 2 ordering confirmed - validate body first then check consumer
+          (400 before 404)
+    regression_test:
+      status: success
+      outputs:
+        tests_written:
+        - src/test/java/com/example/creditprofile/common/web/GlobalExceptionHandlerTests.java
+        - src/test/java/com/example/creditprofile/tradeline/service/TradelineServiceTests.java
+        - src/test/java/com/example/creditprofile/tradeline/web/CreateTradelineRequestValidationTests.java
+        - src/test/java/com/example/creditprofile/tradeline/web/TradelineControllerWebMvcTests.java
+        - src/test/java/com/example/creditprofile/tradeline/web/TradelineClockEndToEndTests.java
+        - src/test/java/com/example/creditprofile/consumer/service/ConsumerServiceTests.java
+        - src/test/java/com/example/creditprofile/consumer/web/ConsumerControllerWebMvcTests.java
+        - src/test/java/com/example/creditprofile/consumer/web/ConsumerClockEndToEndTests.java
+        - src/test/java/com/example/creditprofile/tradeline/web/TradelineOwnershipCharacterizationTests.java
+        fails_as_expected: true
+        test_summary: 67 run, 7 failed as expected (Findings 1, 2, 3), 0 errors; Finding
+          9 characterization passes
+        status: COMPLETE
+    fix:
+      status: success
+      outputs:
+        status: COMPLETE
+        attempt: 1
+        files_changed:
+        - src/main/java/com/example/creditprofile/common/web/GlobalExceptionHandler.java
+        - src/main/java/com/example/creditprofile/consumer/service/ConsumerService.java
+        - src/main/java/com/example/creditprofile/consumer/web/CreateConsumerRequest.java
+        - src/main/java/com/example/creditprofile/tradeline/service/TradelineService.java
+        - src/main/java/com/example/creditprofile/tradeline/web/CreateTradelineRequest.java
+        command: mvn -B verify && scripts/okf-guardrail-check.sh
+        result: 67 run, 0 failures, 0 errors; OKF guardrail check passed
+        changelog_updated: false
+    validate:
+      status: success
+      outputs:
+        verdict: APPROVED
+    review:
+      status: success
+      outputs:
+        verdict: APPROVED
+    pr_gate:
+      status: pending
+action_log:
+- timestamp: '2026-11-30T20:29:32Z'
+  agent: debugger-agent
+  action_type: diagnose
+  description: Diagnosed review findings 1,2,3,9 (read-only)
+  model: claude-sonnet-5.5
+- timestamp: '2026-11-30T20:43:00Z'
+  agent: test-implementer
+  action_type: file_mutate
+  description: Wrote Red-phase regression tests for Findings 1, 2, 3 and characterization
+    test for Finding 9; 67 tests run, 7 expected failures
+  model: gemini-4-hydrogen
+  tokens_used: 0
+  modified_files:
+  - src/test/java/com/example/creditprofile/common/web/GlobalExceptionHandlerTests.java
+  - src/test/java/com/example/creditprofile/tradeline/service/TradelineServiceTests.java
+  - src/test/java/com/example/creditprofile/tradeline/web/CreateTradelineRequestValidationTests.java
+  - src/test/java/com/example/creditprofile/tradeline/web/TradelineControllerWebMvcTests.java
+  - src/test/java/com/example/creditprofile/tradeline/web/TradelineClockEndToEndTests.java
+  - src/test/java/com/example/creditprofile/consumer/service/ConsumerServiceTests.java
+  - src/test/java/com/example/creditprofile/consumer/web/ConsumerControllerWebMvcTests.java
+  - src/test/java/com/example/creditprofile/consumer/web/ConsumerClockEndToEndTests.java
+  - src/test/java/com/example/creditprofile/tradeline/web/TradelineOwnershipCharacterizationTests.java
+- timestamp: '2026-11-30T20:47:00Z'
+  agent: code-feature-implementer
+  action_type: file_mutate
+  description: Fixed F1 (handler extends ResponseEntityExceptionHandler, about:blank
+    on all problems), F2 (tradeline rules moved to service, body validated before
+    owner lookup), F3 (dateOfBirth past check in service); 67/67 tests pass
+  model: claude-opus-5.5
+  tokens_used: 0
+  modified_files:
+  - src/main/java/com/example/creditprofile/common/web/GlobalExceptionHandler.java
+  - src/main/java/com/example/creditprofile/consumer/service/ConsumerService.java
+  - src/main/java/com/example/creditprofile/consumer/web/CreateConsumerRequest.java
+  - src/main/java/com/example/creditprofile/tradeline/service/TradelineService.java
+  - src/main/java/com/example/creditprofile/tradeline/web/CreateTradelineRequest.java
+telemetry:
+  run_id: 7cad7c52-9647-4047-9560-aa9d4448b50b
+  telemetry_active: true
+  workflow_name: GW-bug-fix
+  started_at: '2026-11-30T20:28:05Z'

@@ -14,7 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-/** Creates and reads consumers; enforces the minimum-age rule against the injected UTC clock. */
+/** Creates and reads consumers; enforces the date-of-birth rules against the injected UTC clock. */
 @Service
 public class ConsumerService {
 
@@ -31,7 +31,11 @@ public class ConsumerService {
     }
 
     public ConsumerResponse createConsumer(CreateConsumerRequest request) {
-        LocalDate latestAllowedDateOfBirth = LocalDate.now(clock).minusYears(MINIMUM_AGE_YEARS);
+        LocalDate today = LocalDate.now(clock);
+        if (!request.dateOfBirth().isBefore(today)) {
+            throw new DomainValidationException("dateOfBirth", "must be a past date");
+        }
+        LocalDate latestAllowedDateOfBirth = today.minusYears(MINIMUM_AGE_YEARS);
         if (request.dateOfBirth().isAfter(latestAllowedDateOfBirth)) {
             throw new DomainValidationException("dateOfBirth", "consumer must be at least 18 years old");
         }

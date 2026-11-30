@@ -2,7 +2,6 @@ package com.example.creditprofile.consumer.web;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
@@ -17,6 +16,5 @@ public record CreateConsumerRequest(
     String lastName,
 
     @NotNull(message = "must not be null")
-    @Past(message = "must be a past date")
     LocalDate dateOfBirth
 ) {}

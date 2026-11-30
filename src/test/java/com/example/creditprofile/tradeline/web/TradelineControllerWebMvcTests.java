@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.creditprofile.common.exception.ConsumerNotFoundException;
+import com.example.creditprofile.common.exception.DomainValidationException;
 import com.example.creditprofile.common.exception.TradelineNotFoundException;
 import com.example.creditprofile.common.web.GlobalExceptionHandler;
 import com.example.creditprofile.tradeline.domain.AccountType;
@@ -225,22 +226,6 @@ class TradelineControllerWebMvcTests {
                       "accountType": "CREDIT_CARD",
                       "accountNumberLast4": "4821",
                       "balance": 500.00,
-                      "creditLimit": null,
-                      "openedDate": "2020-03-15"
-                    }
-                    """))
-            .andExpect(status().isBadRequest())
-            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-            .andExpect(jsonPath("$.errors[*].field", hasItem("creditLimit")));
-
-        mockMvc.perform(post("/api/v1/consumers/{consumerId}/tradelines", consumerId)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {
-                      "creditorName": "Example Bank",
-                      "accountType": "CREDIT_CARD",
-                      "accountNumberLast4": "4821",
-                      "balance": 500.00,
                       "creditLimit": 0.00,
                       "openedDate": "2020-03-15"
                     }
@@ -250,6 +235,25 @@ class TradelineControllerWebMvcTests {
             .andExpect(jsonPath("$.errors[*].field", hasItem("creditLimit")));
 
         verifyNoInteractions(tradelineService);
+
+        given(tradelineService.createTradeline(eq(consumerId), any(CreateTradelineRequest.class)))
+            .willThrow(new DomainValidationException("creditLimit", "must not be null for CREDIT_CARD"));
+
+        mockMvc.perform(post("/api/v1/consumers/{consumerId}/tradelines", consumerId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "creditorName": "Example Bank",
+                      "accountType": "CREDIT_CARD",
+                      "accountNumberLast4": "4821",
+                      "balance": 500.00,
+                      "creditLimit": null,
+                      "openedDate": "2020-03-15"
+                    }
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.errors[*].field", hasItem("creditLimit")));
     }
 
     @Test

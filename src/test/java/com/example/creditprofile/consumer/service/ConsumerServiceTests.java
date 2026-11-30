@@ -151,4 +151,35 @@ class ConsumerServiceTests {
         assertThat(altService.getConsumer(created.id())).isEqualTo(created);
         assertThat(altService.listConsumers()).containsExactly(created);
     }
+
+    @Test
+    @DisplayName("FR-009 EC-001 NFR-008: Future dateOfBirth and today dateOfBirth throw DomainValidationException with 'must be a past date'")
+    void FR_009_EC_001_futureAndTodayDateOfBirthThrowMustBeAPastDate() {
+        CreateConsumerRequest futureDob = new CreateConsumerRequest("Future", "Person", LocalDate.of(2026, 12, 1));
+        assertThatThrownBy(() -> service.createConsumer(futureDob))
+            .isInstanceOf(DomainValidationException.class)
+            .satisfies(ex -> {
+                DomainValidationException dve = (DomainValidationException) ex;
+                assertThat(dve.getField()).isEqualTo("dateOfBirth");
+                assertThat(dve.getMessage()).isEqualTo("must be a past date");
+            });
+
+        CreateConsumerRequest todayDob = new CreateConsumerRequest("Today", "Person", LocalDate.of(2026, 11, 30));
+        assertThatThrownBy(() -> service.createConsumer(todayDob))
+            .isInstanceOf(DomainValidationException.class)
+            .satisfies(ex -> {
+                DomainValidationException dve = (DomainValidationException) ex;
+                assertThat(dve.getField()).isEqualTo("dateOfBirth");
+                assertThat(dve.getMessage()).isEqualTo("must be a past date");
+            });
+
+        CreateConsumerRequest yesterdayDob = new CreateConsumerRequest("Yesterday", "Person", LocalDate.of(2026, 11, 29));
+        assertThatThrownBy(() -> service.createConsumer(yesterdayDob))
+            .isInstanceOf(DomainValidationException.class)
+            .satisfies(ex -> {
+                DomainValidationException dve = (DomainValidationException) ex;
+                assertThat(dve.getField()).isEqualTo("dateOfBirth");
+                assertThat(dve.getMessage()).isEqualTo("consumer must be at least 18 years old");
+            });
+    }
 }

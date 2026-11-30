@@ -3,9 +3,11 @@ package com.example.creditprofile.common.web;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -165,5 +167,60 @@ class GlobalExceptionHandlerTests {
             .andExpect(jsonPath("$.title").value("Internal Server Error"))
             .andExpect(jsonPath("$.status").value(500))
             .andExpect(content().string(not(containsString("internal secret detail"))));
+    }
+
+    @Test
+    @DisplayName("NFR-001: Unsupported HTTP method returns 405 problem+json with Allow header and about:blank")
+    void NFR_001_unsupportedMethodReturns405ProblemDetail() throws Exception {
+        mockMvc.perform(delete("/test-probe/validation"))
+            .andExpect(status().isMethodNotAllowed())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.type").value("about:blank"))
+            .andExpect(jsonPath("$.status").value(405))
+            .andExpect(header().exists("Allow"));
+    }
+
+    @Test
+    @DisplayName("NFR-001 NFR-005: Unsupported media type returns 415 problem+json with about:blank and no body echo")
+    void NFR_001_NFR_005_unsupportedMediaTypeReturns415ProblemDetail() throws Exception {
+        mockMvc.perform(post("/test-probe/validation")
+                .contentType(MediaType.TEXT_PLAIN)
+                .content("plain-text-secret-value"))
+            .andExpect(status().isUnsupportedMediaType())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.type").value("about:blank"))
+            .andExpect(jsonPath("$.status").value(415))
+            .andExpect(content().string(not(containsString("plain-text-secret-value"))));
+    }
+
+    @Test
+    @DisplayName("NFR-001 NFR-005: Missing or empty request body returns 400 problem+json with about:blank")
+    void NFR_001_NFR_005_missingOrEmptyBodyReturns400ProblemDetail() throws Exception {
+        mockMvc.perform(post("/test-probe/validation")
+                .contentType(MediaType.APPLICATION_JSON))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.type").value("about:blank"))
+            .andExpect(jsonPath("$.status").value(400))
+            .andExpect(jsonPath("$.detail").isNotEmpty());
+
+        mockMvc.perform(post("/test-probe/validation")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(""))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.type").value("about:blank"))
+            .andExpect(jsonPath("$.status").value(400))
+            .andExpect(jsonPath("$.detail").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("NFR-001: Unknown path returns 404 problem+json with about:blank")
+    void NFR_001_unknownPathReturns404ProblemDetail() throws Exception {
+        mockMvc.perform(get("/test-probe/does-not-exist"))
+            .andExpect(status().isNotFound())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.type").value("about:blank"))
+            .andExpect(jsonPath("$.status").value(404));
     }
 }

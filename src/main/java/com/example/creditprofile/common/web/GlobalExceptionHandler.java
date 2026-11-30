@@ -5,23 +5,29 @@ import com.example.creditprofile.common.exception.DomainValidationException;
 import com.example.creditprofile.common.exception.TradelineNotFoundException;
 import java.net.URI;
 import java.util.List;
-import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
  * Maps exceptions to RFC 9457 {@link ProblemDetail} responses ({@code type: about:blank}).
- * Submitted values are never echoed in {@code detail} or {@code errors[]}.
+ * Spring MVC client errors (405, 415, unknown path 404, unreadable body) keep their own status via
+ * {@link ResponseEntityExceptionHandler}. Submitted values are never echoed in {@code detail} or {@code errors[]}.
  */
 @RestControllerAdvice
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
@@ -30,27 +36,53 @@ public class GlobalExceptionHandler {
     /** RFC 9457 default problem type; set explicitly because Spring 7 leaves {@code type} null. */
     private static final URI ABOUT_BLANK = URI.create("about:blank");
 
-    /** Cross-field constraint property names normalized to the client-facing field (CR-003). */
-    private static final Map<String, String> FIELD_ALIASES = Map.of(
-        "creditLimitValidForAccountType", "creditLimit"
-    );
-
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ProblemDetail handleMethodArgumentNotValid(MethodArgumentNotValidException ex) {
+    @Override
+    protected @Nullable ResponseEntity<Object> handleMethodArgumentNotValid(
+        MethodArgumentNotValidException ex,
+        HttpHeaders headers,
+        HttpStatusCode status,
+        WebRequest request
+    ) {
         List<FieldError> errors = ex.getBindingResult().getFieldErrors().stream()
-            .map(error -> new FieldError(normalizeField(error.getField()), error.getDefaultMessage()))
+            .map(error -> new FieldError(error.getField(), error.getDefaultMessage()))
             .toList();
-        return validationProblem(errors);
+        return handleExceptionInternal(ex, validationProblem(errors), headers, status, request);
+    }
+
+    @Override
+    protected @Nullable ResponseEntity<Object> handleHttpMessageNotReadable(
+        HttpMessageNotReadableException ex,
+        HttpHeaders headers,
+        HttpStatusCode status,
+        WebRequest request
+    ) {
+        return handleExceptionInternal(
+            ex, problem(HttpStatus.BAD_REQUEST, "Malformed request body"), headers, status, request);
+    }
+
+    /** Ensures every framework-generated {@link ProblemDetail} carries {@code type: about:blank}. */
+    @Override
+    protected @Nullable ResponseEntity<Object> handleExceptionInternal(
+        Exception ex,
+        @Nullable Object body,
+        HttpHeaders headers,
+        HttpStatusCode statusCode,
+        WebRequest request
+    ) {
+        if (body instanceof ProblemDetail problemDetail && problemDetail.getType() == null) {
+            problemDetail.setType(ABOUT_BLANK);
+        }
+        ResponseEntity<Object> response = super.handleExceptionInternal(ex, body, headers, statusCode, request);
+        if (response != null && response.getBody() instanceof ProblemDetail problemDetail
+            && problemDetail.getType() == null) {
+            problemDetail.setType(ABOUT_BLANK);
+        }
+        return response;
     }
 
     @ExceptionHandler(DomainValidationException.class)
     public ProblemDetail handleDomainValidation(DomainValidationException ex) {
-        return validationProblem(List.of(new FieldError(normalizeField(ex.getField()), ex.getMessage())));
-    }
-
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ProblemDetail handleNotReadable(HttpMessageNotReadableException ex) {
-        return problem(HttpStatus.BAD_REQUEST, "Malformed request body");
+        return validationProblem(List.of(new FieldError(ex.getField(), ex.getMessage())));
     }
 
     @ExceptionHandler(ConsumerNotFoundException.class)
@@ -85,10 +117,6 @@ public class GlobalExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setType(ABOUT_BLANK);
         return problem;
-    }
-
-    private static String normalizeField(String field) {
-        return FIELD_ALIASES.getOrDefault(field, field);
     }
 
     /** Field-level validation error: field name and message only, never the rejected value. */
