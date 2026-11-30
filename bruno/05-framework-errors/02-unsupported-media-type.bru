@@ -1,0 +1,24 @@
+meta {
+  name: 02 Wrong Content-Type -> 415 (finding 1)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/consumers
+  body: text
+  auth: none
+}
+
+headers {
+  Content-Type: text/plain
+}
+
+body:text {
+  not json
+}
+
+tests {
+  test("415 Unsupported Media Type", function () { expect(res.status).to.equal(415); });
+  test("problem+json", function () { expect(res.headers["content-type"]).to.include("application/problem+json"); });
+}

@@ -1,0 +1,26 @@
+meta {
+  name: 07 Create tradeline for unknown consumer -> 404 (FR-04)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/consumers/{{unknownId}}/tradelines
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "creditorName": "Example Bank",
+    "accountType": "CREDIT_CARD",
+    "accountNumberLast4": "4821",
+    "balance": 500.00,
+    "creditLimit": 1000.00,
+    "openedDate": "2020-03-15"
+  }
+}
+
+tests {
+  test("404 Not Found", function () { expect(res.status).to.equal(404); });
+}

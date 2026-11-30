@@ -1,0 +1,40 @@
+meta {
+  name: 01 Create tradeline for A (FR-04)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/consumers/{{consumerAId}}/tradelines
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "creditorName": "Example Bank",
+    "accountType": "CREDIT_CARD",
+    "accountNumberLast4": "4821",
+    "balance": 500.00,
+    "creditLimit": 1000.00,
+    "openedDate": "2020-03-15"
+  }
+}
+
+script:post-response {
+  bru.setVar("tradelineAId", res.body.id);
+}
+
+tests {
+  test("201 Created", function () { expect(res.status).to.equal(201); });
+  test("has id, consumerId and createdAt", function () {
+    expect(res.body.id).to.be.a("string");
+    expect(res.body.consumerId).to.equal(bru.getVar("consumerAId"));
+    expect(res.body.createdAt).to.be.a("string");
+  });
+  test("only accountNumberLast4 is returned", function () {
+    expect(res.body.accountNumberLast4).to.equal("4821");
+    expect(res.body).to.not.have.property("accountNumber");
+  });
+  test("Location is set", function () { expect(res.headers["location"]).to.include("/tradelines/"); });
+}

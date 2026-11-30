@@ -1,0 +1,20 @@
+meta {
+  name: 03 List A's tradelines - only A's (FR-05)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/consumers/{{consumerAId}}/tradelines
+  body: none
+  auth: none
+}
+
+tests {
+  test("200 OK", function () { expect(res.status).to.equal(200); });
+  test("only consumer A's tradelines", function () {
+    expect(res.body).to.be.an("array");
+    expect(res.body.length).to.equal(1);
+    expect(res.body.every(t => t.consumerId === bru.getVar("consumerAId"))).to.equal(true);
+  });
+}

@@ -1,0 +1,22 @@
+meta {
+  name: 05 Tradeline A requested under consumer B -> 404 (FR-06)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/consumers/{{consumerBId}}/tradelines/{{tradelineAId}}
+  body: none
+  auth: none
+}
+
+script:post-response {
+  bru.setVar("wrongConsumerBody", JSON.stringify(res.body));
+}
+
+tests {
+  test("404 Not Found", function () { expect(res.status).to.equal(404); });
+  test("problem body does not leak ids", function () {
+    expect(JSON.stringify(res.body)).to.not.include(bru.getVar("tradelineAId"));
+  });
+}

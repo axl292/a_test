@@ -1,0 +1,26 @@
+meta {
+  name: 02 Under 18 -> 400
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/consumers
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "firstName": "Minor",
+    "lastName": "Kid",
+    "dateOfBirth": "2015-01-01"
+  }
+}
+
+tests {
+  test("400 Bad Request", function () { expect(res.status).to.equal(400); });
+  test("errors[] names dateOfBirth", function () {
+    expect(res.body.errors.some(x => x.field === "dateOfBirth")).to.equal(true);
+  });
+}

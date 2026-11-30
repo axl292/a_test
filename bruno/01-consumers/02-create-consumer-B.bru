@@ -1,0 +1,27 @@
+meta {
+  name: 02 Create consumer B
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/consumers
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "firstName": "Alan",
+    "lastName": "Turing",
+    "dateOfBirth": "1990-06-23"
+  }
+}
+
+script:post-response {
+  bru.setVar("consumerBId", res.body.id);
+}
+
+tests {
+  test("201 Created", function () { expect(res.status).to.equal(201); });
+}

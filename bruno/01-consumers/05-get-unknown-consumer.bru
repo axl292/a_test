@@ -1,0 +1,19 @@
+meta {
+  name: 05 Get unknown consumer -> 404 (FR-02)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/consumers/{{unknownId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("404 Not Found", function () { expect(res.status).to.equal(404); });
+  test("RFC 9457 problem body", function () {
+    expect(res.headers["content-type"]).to.include("application/problem+json");
+    expect(res.body.type).to.equal("about:blank");
+  });
+}

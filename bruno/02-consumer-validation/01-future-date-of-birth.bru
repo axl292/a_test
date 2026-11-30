@@ -1,0 +1,28 @@
+meta {
+  name: 01 Future dateOfBirth -> 400 (acceptance, finding 3)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/consumers
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "firstName": "Future",
+    "lastName": "Kid",
+    "dateOfBirth": "2999-01-01"
+  }
+}
+
+tests {
+  test("400 Bad Request", function () { expect(res.status).to.equal(400); });
+  test("errors[] names dateOfBirth: must be a past date", function () {
+    const e = res.body.errors.find(x => x.field === "dateOfBirth");
+    expect(e).to.exist;
+    expect(e.message).to.equal("must be a past date");
+  });
+}

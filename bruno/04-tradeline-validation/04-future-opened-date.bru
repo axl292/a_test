@@ -1,0 +1,28 @@
+meta {
+  name: 04 Future openedDate -> 400 (finding 2)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/consumers/{{consumerAId}}/tradelines
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "creditorName": "B",
+    "accountType": "MORTGAGE",
+    "accountNumberLast4": "4821",
+    "balance": 1.00,
+    "openedDate": "2999-01-01"
+  }
+}
+
+tests {
+  test("400 Bad Request", function () { expect(res.status).to.equal(400); });
+  test("errors[] names openedDate", function () {
+    expect(res.body.errors.some(x => x.field === "openedDate")).to.equal(true);
+  });
+}

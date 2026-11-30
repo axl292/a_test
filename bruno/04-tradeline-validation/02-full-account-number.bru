@@ -1,0 +1,28 @@
+meta {
+  name: 02 Full account number rejected and not echoed (PII)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/consumers/{{consumerAId}}/tradelines
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "creditorName": "B",
+    "accountType": "MORTGAGE",
+    "accountNumberLast4": "1234567890123456",
+    "balance": 1.00,
+    "openedDate": "2020-03-15"
+  }
+}
+
+tests {
+  test("400 Bad Request", function () { expect(res.status).to.equal(400); });
+  test("submitted number is not echoed", function () {
+    expect(JSON.stringify(res.body)).to.not.include("1234567890123456");
+  });
+}

@@ -1,0 +1,29 @@
+meta {
+  name: 02 Create tradeline for B
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/consumers/{{consumerBId}}/tradelines
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "creditorName": "Other Bank",
+    "accountType": "MORTGAGE",
+    "accountNumberLast4": "1111",
+    "balance": 100.00,
+    "openedDate": "2019-01-01"
+  }
+}
+
+script:post-response {
+  bru.setVar("tradelineBId", res.body.id);
+}
+
+tests {
+  test("201 Created", function () { expect(res.status).to.equal(201); });
+}

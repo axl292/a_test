@@ -1,0 +1,15 @@
+meta {
+  name: 04 Missing body -> 400
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/consumers
+  body: none
+  auth: none
+}
+
+tests {
+  test("400 Bad Request (not 500)", function () { expect(res.status).to.equal(400); });
+}

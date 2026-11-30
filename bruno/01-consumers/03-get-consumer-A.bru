@@ -1,0 +1,16 @@
+meta {
+  name: 03 Get consumer A (FR-02)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/consumers/{{consumerAId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("200 OK", function () { expect(res.status).to.equal(200); });
+  test("returns the same consumer", function () { expect(res.body.id).to.equal(bru.getVar("consumerAId")); });
+}

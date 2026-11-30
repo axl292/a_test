@@ -1,0 +1,16 @@
+meta {
+  name: 05 Unknown path -> 404 (finding 1)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/nothing-here
+  body: none
+  auth: none
+}
+
+tests {
+  test("404 Not Found (not 500)", function () { expect(res.status).to.equal(404); });
+  test("problem+json", function () { expect(res.headers["content-type"]).to.include("application/problem+json"); });
+}

@@ -1,0 +1,6 @@
+{
+  "version": "1",
+  "name": "CPS-1 Credit Profile API",
+  "type": "collection",
+  "ignore": ["node_modules", ".git"]
+}

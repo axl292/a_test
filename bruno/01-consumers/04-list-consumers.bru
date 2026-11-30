@@ -1,0 +1,19 @@
+meta {
+  name: 04 List consumers (FR-03)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/consumers
+  body: none
+  auth: none
+}
+
+tests {
+  test("200 OK", function () { expect(res.status).to.equal(200); });
+  test("is an array with at least 2 consumers", function () {
+    expect(res.body).to.be.an("array");
+    expect(res.body.length).to.be.at.least(2);
+  });
+}

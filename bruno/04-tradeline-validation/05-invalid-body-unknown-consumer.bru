@@ -1,0 +1,25 @@
+meta {
+  name: 05 Invalid body + unknown consumer -> 400 before 404 (finding 2)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/consumers/{{unknownId}}/tradelines
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "creditorName": "B",
+    "accountType": "MORTGAGE",
+    "accountNumberLast4": "4821",
+    "balance": -5.00,
+    "openedDate": "2020-03-15"
+  }
+}
+
+tests {
+  test("400, not 404", function () { expect(res.status).to.equal(400); });
+}

@@ -1,0 +1,20 @@
+meta {
+  name: 01 DELETE /consumers -> 405 with Allow (finding 1)
+  type: http
+  seq: 1
+}
+
+delete {
+  url: {{baseUrl}}/consumers
+  body: none
+  auth: none
+}
+
+tests {
+  test("405 Method Not Allowed", function () { expect(res.status).to.equal(405); });
+  test("Allow header present", function () { expect(res.headers["allow"]).to.be.a("string"); });
+  test("problem+json, about:blank", function () {
+    expect(res.headers["content-type"]).to.include("application/problem+json");
+    expect(res.body.type).to.equal("about:blank");
+  });
+}

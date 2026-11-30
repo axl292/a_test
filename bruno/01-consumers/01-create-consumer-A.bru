@@ -1,0 +1,34 @@
+meta {
+  name: 01 Create consumer A (FR-01)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/consumers
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "firstName": "Ada",
+    "lastName": "Lovelace",
+    "dateOfBirth": "1985-12-10"
+  }
+}
+
+script:post-response {
+  bru.setVar("consumerAId", res.body.id);
+}
+
+tests {
+  test("201 Created", function () { expect(res.status).to.equal(201); });
+  test("body has generated id and createdAt", function () {
+    expect(res.body.id).to.be.a("string");
+    expect(res.body.createdAt).to.be.a("string");
+  });
+  test("Location points to the new consumer", function () {
+    expect(res.headers["location"]).to.match(new RegExp("/api/v1/consumers/" + res.body.id + "$"));
+  });
+}

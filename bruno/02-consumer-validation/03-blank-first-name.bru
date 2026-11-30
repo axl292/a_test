@@ -1,0 +1,26 @@
+meta {
+  name: 03 Blank firstName -> 400
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/consumers
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "firstName": "",
+    "lastName": "X",
+    "dateOfBirth": "1985-12-10"
+  }
+}
+
+tests {
+  test("400 Bad Request", function () { expect(res.status).to.equal(400); });
+  test("errors[] names firstName", function () {
+    expect(res.body.errors.some(x => x.field === "firstName")).to.equal(true);
+  });
+}

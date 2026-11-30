@@ -1,0 +1,16 @@
+meta {
+  name: 04 Get tradeline A under A (FR-06)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/consumers/{{consumerAId}}/tradelines/{{tradelineAId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("200 OK", function () { expect(res.status).to.equal(200); });
+  test("same tradeline", function () { expect(res.body.id).to.equal(bru.getVar("tradelineAId")); });
+}
